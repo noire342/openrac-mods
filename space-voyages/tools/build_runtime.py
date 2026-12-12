@@ -47,6 +47,21 @@ def profile(src):
            '_winapi = None  # Use portable file operations only')
     change('PCbuild/pythoncore.vcxproj', '<AdditionalOptions>/Zm200',
            '<RuntimeLibrary>MultiThreaded</RuntimeLibrary>\n      <AdditionalOptions>/Zm200')
+    # The Windows signal wakeup API normally sends a byte over Winsock.
+    # This synchronous converter has no event loop or wakeup socket. Omit
+    # that Python API and retain the ordinary file-descriptor C implementation.
+    signal = 'Modules/signalmodule.c'
+    for first, after in [
+        ('#ifdef MS_WINDOWS\nstatic int\nreport_wakeup_send_error(', 'static void\ntrip_signal('),
+        ('#ifdef MS_WINDOWS\n        if (wakeup.use_send)', '        {\n            /* _Py_write_noraise()'),
+        ('static PyObject*\nsignal_set_wakeup_fd(', '/* C API for the same, without all the error checking */'),
+        ('    {"set_wakeup_fd", _PyCFunction_CAST(signal_set_wakeup_fd)', '\n'),
+    ]:
+        text = (src / signal).read_text('utf-8')
+        start = text.index(first)
+        change(signal, text[start:text.index(after, start)], '')
+    change(signal, '#  include "socketmodule.h"   /* needed for SOCKET_T */', '#  include <windows.h>')
+    change('PCbuild/pythoncore.vcxproj', 'version.lib;ws2_32.lib;pathcch.lib;', 'version.lib;pathcch.lib;')
     posix = 'Modules/posixmodule.c'
     change(posix, '#define HAVE_KILL', '/* No process signalling in the asset host. */')
     change(posix, '#ifdef MS_WINDOWS\n/* Grab ShellExecute', '#if 0\n/* Grab ShellExecute')

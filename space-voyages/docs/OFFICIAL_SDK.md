@@ -84,7 +84,7 @@ caches and private captures out of the release.
 The mod DLL uses `CreateProcessW` for its fixed local helper. The helper links
 the audio codec and uses an isolated CPython core with a fixed entry point and
 an explicit list of source modules. There is no Python CLI. This build omits
-winreg, _winapi, msvcrt, sockets, ctypes and Pillow. It removes process control,
+winreg, _winapi, msvcrt, sockets (including signal wakeups), ctypes and Pillow. It removes process control,
 shell launch and permission changes from the OS module. It runs with the user's
 permissions. See `tools/build_runtime.py` and `tools/audio_bake/asset_host.cpp`
 for the build profile and startup code.

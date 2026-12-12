@@ -18,6 +18,9 @@ def self_test():
     for name in ('system', 'kill', 'startfile', 'spawnv', 'execv'):
         if hasattr(os, name):
             raise RuntimeError('Unexpected os function ' + name)
+    import signal
+    if hasattr(signal, 'set_wakeup_fd'):
+        raise RuntimeError('Unexpected signal wakeup API')
     prepare_assets.verify_vendor()
     prepare_assets.activate_editor()
     import level, lighting, port, formats
