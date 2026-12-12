@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0-preview.5 — 2026-12-12
+
+- Prepare both caches before playing with Python 3.12 and Pillow 13.0.0.
+  Follow the [quick start](docs/QUICKSTART.md) after installing the Windows ZIP.
+- Remove the packaged Python runtime, Pillow extensions and frozen launcher
+  implicated in [OpenRAC #422](https://github.com/OpenRAC/openrac-mods/issues/422).
+  Only the mod DLL and offline audio renderer remain as native binaries.
+- Stop launching processes from the game. Keep verified legacy cache support,
+  immutable retries and disc-local extraction. Scan the actual ZIP in CI.
+
 ## 0.9.0-preview.4 — 2026-12-03
 
 ### Fixed

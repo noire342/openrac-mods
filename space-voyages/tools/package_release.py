@@ -3,7 +3,7 @@
 """Build deterministic, audited Space Voyages code-only runtime/source archives.
 
   python tools/package_release.py --build-package build/package/space_voyages \
-      --helper-dir build/helper/windows-x86_64 --out dist/space-voyages
+      --audio-baker build/audio/Release/space_native_audio_bake.exe --out dist/space-voyages
 
 The output directory must be new. No game installation, local cache or QA
 directory is read. ZIP timestamps/order/permissions are fixed, so identical
@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import hashlib
-import io
 import json
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -23,9 +22,8 @@ import struct
 import tempfile
 from urllib.parse import unquote, urlsplit
 import zipfile
-import zlib
 
-VERSION = '0.9.0-preview.4'
+VERSION = '0.9.0-preview.5'
 MOD_ID = 'space-voyages'
 SDK_COMMIT = '77eb8339821ed5ad9ee2fabf0d81b83b970126b4'
 SDK_API = '1.42'
@@ -34,11 +32,7 @@ SDK_METADATA = {'repository': 'https://github.com/OpenRAC/OpenRAC', 'commit': SD
 VALIDATION_SCOPE = 'Stock manifest and code-only archive audit; no runtime or gameplay verification.'
 MOD_ROOT = Path(__file__).resolve().parents[1]
 DLL = 'lib/windows-x86_64/space_voyages.dll'
-HELPER = 'tools/windows-x86_64/space-voyages-assets.exe'
-HELPER_ROOT = 'tools/windows-x86_64/'
-HELPER_INTERNAL = HELPER_ROOT + '_internal/'
-HELPER_BAKER = HELPER_INTERNAL + 'space_native_audio_bake.exe'
-HELPER_DISTRIBUTION = {'mode': 'onedir', 'contents_directory': '_internal', 'upx': False}
+BAKER = 'tools/windows-x86_64/space_native_audio_bake.exe'
 VENDOR = 'tools/vendor/openrac/'
 AUDIT = 'RELEASE-AUDIT.json'
 SUMS = 'SHA256SUMS'
@@ -62,7 +56,7 @@ EXAMPLES = tuple('examples/ship-provider/' + n for n in ('CMakeLists.txt', 'LICE
 TOOLS = tuple('tools/' + n for n in (
     'asset_formats.py', 'asteroid_assets.py', 'audio_assets.py', 'batch_assets.py', 'build_assets.py',
     'flight_effects_assets.py', 'station_assets.py', 'weapon_assets.py', 'verify_assets.py', 'prepare_assets.py',
-    'freeze_assets.py', 'vendor_openrac.py', 'package_release.py', 'native_sdk_assets.py', 'test_native_sdk_assets.py', 'requirements-assets-build.txt',
+    'prepare_local.py', 'test_prepare_local.py', 'check_catalog.py', 'vendor_openrac.py', 'package_release.py', 'native_sdk_assets.py', 'test_native_sdk_assets.py', 'requirements-assets-build.txt',
     'audio_bake/CMakeLists.txt', 'audio_bake/main.cpp', 'test_asset_formats.py', 'test_asteroid_assets.py',
     'test_audio_assets.py', 'test_audio_distance_assets.py', 'test_batch_assets.py', 'test_flight_effects_assets.py',
     'test_prepare_assets.py', 'test_region_assets.py', 'test_station_assets.py', 'test_weapon_assets.py', 'test_package_release.py'))
@@ -94,33 +88,6 @@ ship_damage_test.cpp ship_effects_test.cpp ship_identity_test.cpp ship_preferenc
 voyage_test.cpp
 '''.split()
 SOURCE_ONLY = ('.gitattributes', 'CMakeLists.txt', 'openrac-mod.json') + tuple('src/' + n for n in SRC_NAMES) + tuple('tests/' + n for n in TEST_NAMES)
-LICENSE_FILES = (
-    'OpenRAC-GPL-3.0.txt', 'OpenRAC-editor-MIT.txt', 'Python.txt', 'Pillow-LICENSE', 'PyInstaller-COPYING.txt',
-    'pyinstaller-hooks-contrib-LICENSE', 'altgraph-LICENSE', 'packaging-LICENSE', 'packaging-LICENSE.APACHE',
-    'packaging-LICENSE.BSD', 'pefile-LICENSE', 'pywin32-ctypes-LICENSE.txt')
-HELPER_NATIVE_FILES = frozenset('''
-python312.dll python3.dll VCRUNTIME140.dll VCRUNTIME140_1.dll MSVCP140.dll
-libcrypto-3.dll libssl-3.dll libcrypto-3-x64.dll libssl-3-x64.dll ucrtbase.dll space_native_audio_bake.exe
-_asyncio.pyd _bz2.pyd _ctypes.pyd _decimal.pyd _elementtree.pyd _hashlib.pyd _lzma.pyd
-_multiprocessing.pyd _overlapped.pyd _queue.pyd _socket.pyd _ssl.pyd _uuid.pyd _wmi.pyd
-pyexpat.pyd select.pyd unicodedata.pyd winsound.pyd
-api-ms-win-core-console-l1-1-0.dll api-ms-win-core-datetime-l1-1-0.dll api-ms-win-core-debug-l1-1-0.dll
-api-ms-win-core-errorhandling-l1-1-0.dll api-ms-win-core-fibers-l1-1-0.dll api-ms-win-core-fibers-l1-1-1.dll
-api-ms-win-core-file-l1-1-0.dll api-ms-win-core-file-l1-2-0.dll api-ms-win-core-file-l2-1-0.dll
-api-ms-win-core-handle-l1-1-0.dll api-ms-win-core-heap-l1-1-0.dll api-ms-win-core-interlocked-l1-1-0.dll
-api-ms-win-core-kernel32-legacy-l1-1-1.dll api-ms-win-core-libraryloader-l1-1-0.dll
-api-ms-win-core-localization-l1-2-0.dll api-ms-win-core-memory-l1-1-0.dll api-ms-win-core-namedpipe-l1-1-0.dll
-api-ms-win-core-processenvironment-l1-1-0.dll api-ms-win-core-processthreads-l1-1-0.dll
-api-ms-win-core-processthreads-l1-1-1.dll api-ms-win-core-profile-l1-1-0.dll api-ms-win-core-rtlsupport-l1-1-0.dll
-api-ms-win-core-string-l1-1-0.dll api-ms-win-core-synch-l1-1-0.dll api-ms-win-core-synch-l1-2-0.dll
-api-ms-win-core-sysinfo-l1-1-0.dll api-ms-win-core-sysinfo-l1-2-0.dll api-ms-win-core-timezone-l1-1-0.dll
-api-ms-win-core-util-l1-1-0.dll api-ms-win-crt-conio-l1-1-0.dll api-ms-win-crt-convert-l1-1-0.dll
-api-ms-win-crt-environment-l1-1-0.dll api-ms-win-crt-filesystem-l1-1-0.dll api-ms-win-crt-heap-l1-1-0.dll
-api-ms-win-crt-locale-l1-1-0.dll api-ms-win-crt-math-l1-1-0.dll api-ms-win-crt-process-l1-1-0.dll
-api-ms-win-crt-runtime-l1-1-0.dll api-ms-win-crt-stdio-l1-1-0.dll api-ms-win-crt-string-l1-1-0.dll
-api-ms-win-crt-time-l1-1-0.dll api-ms-win-crt-utility-l1-1-0.dll
-'''.split()) | frozenset('PIL/' + name + '.cp312-win_amd64.pyd' for name in (
-    '_avif', '_imaging', '_imagingcms', '_imagingft', '_imagingmath', '_imagingmorph', '_imagingtk', '_webp'))
 NATIVE_SUFFIXES = {'.dll', '.exe', '.pyd'}
 
 
@@ -178,55 +145,6 @@ def unpacked_pe(raw, dll):
             raise ValueError('UPX-packed native code is forbidden')
 
 
-def frozen_entries(raw):
-    """Bounded audit of PyInstaller's documented CArchive cookie/TOC, without executing it.
-
-    Field layouts follow PyInstaller/archive/readers.py (GPL-2.0-or-later with
-    bootloader exception; its complete notice ships in LICENSES/).
-    """
-    magic = b'MEI\014\013\012\013\016'
-    cookie = raw.rfind(magic)
-    cookie_size = struct.calcsize('!8sIIII64s')
-    if cookie < 0 or cookie + cookie_size > len(raw):
-        raise ValueError('Helper is not a complete frozen Python preparer')
-    _, length, toc_offset, toc_size, python_version, library = struct.unpack_from('!8sIIII64s', raw, cookie)
-    start = cookie + cookie_size - length
-    if start < 0 or not library.rstrip(b'\0') or python_version != 312 or toc_offset + toc_size > length - cookie_size:
-        raise ValueError('Invalid frozen-helper archive bounds/version')
-    end = start + toc_offset + toc_size
-    cursor = start + toc_offset
-    entries = {}
-    while cursor < end:
-        if cursor + 18 > end:
-            raise ValueError('Truncated frozen-helper table')
-        size, offset, stored, expanded, compressed, kind = struct.unpack_from('!IIIIBc', raw, cursor)
-        if size < 19 or cursor + size > end or offset + stored > toc_offset or expanded > 128 * 1024 * 1024 or compressed not in (0, 1):
-            raise ValueError('Invalid frozen-helper entry bounds')
-        name = raw[cursor + 18:cursor + size].rstrip(b'\0').decode('utf-8').replace('\\', '/')
-        cursor += size
-        if kind == b'o':
-            continue
-        safe_name(name)
-        if name in entries:
-            raise ValueError('Duplicate frozen-helper member')
-        entries[name] = (start + offset, stored, expanded, compressed)
-    if cursor != end:
-        raise ValueError('Invalid frozen-helper table end')
-
-    def extract(name):
-        at, stored, expanded, compressed = entries[name]
-        blob = raw[at:at + stored]
-        if compressed:
-            decoder = zlib.decompressobj()
-            blob = decoder.decompress(blob, expanded + 1)
-            if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
-                raise ValueError('Invalid frozen-helper compressed member')
-        if len(blob) != expanded:
-            raise ValueError('Frozen-helper member length differs')
-        return blob
-    return entries, extract
-
-
 def vendor_entries(mod_root):
     manifest_raw = read_file(mod_root, VENDOR + 'UPSTREAM.json')
     manifest = json.loads(manifest_raw)
@@ -243,80 +161,6 @@ def vendor_entries(mod_root):
     if any(VENDOR + name not in entries for name in required):
         raise ValueError('Incomplete vendored corresponding source/licenses')
     return entries
-
-
-def audit_helper(files, vendor, build_info):
-    if build_info.get('schema') != 2 or not str(build_info.get('python', '')).startswith('3.12.'):
-        raise ValueError('Unsupported helper build-info schema/Python runtime')
-    if build_info.get('distribution') != HELPER_DISTRIBUTION:
-        raise ValueError('Expected the unpacked onedir helper with UPX disabled')
-    if build_info.get('packages', {}).get('Pillow') != '13.0.0' or build_info.get('packages', {}).get('PyInstaller') != '6.21.0':
-        raise ValueError('Helper build dependencies differ from the pinned build recipe')
-    expected_vendor = {HELPER_INTERNAL + name.removeprefix('tools/'): blob for name, blob in vendor.items()}
-    actual_vendor = {name for name in files if name.startswith(HELPER_INTERNAL + 'vendor/')}
-    if actual_vendor != expected_vendor.keys():
-        raise ValueError('Unpacked helper source allowlist differs from the corresponding source')
-    for name, blob in expected_vendor.items():
-        if files[name] != blob:
-            raise ValueError('Frozen/source vendor mismatch: ' + name)
-    fixed = {HELPER, HELPER_ROOT + 'build-info.json', HELPER_INTERNAL + 'base_library.zip'}
-    fixed |= {HELPER_ROOT + 'LICENSES/' + name for name in LICENSE_FILES}
-    allowed = fixed | expected_vendor.keys() | {HELPER_INTERNAL + name for name in HELPER_NATIVE_FILES}
-    if files.keys() - allowed or fixed - files.keys():
-        raise ValueError('Helper directory contains missing or unexpected files: ' + str(sorted((files.keys() - allowed) | (fixed - files.keys()))))
-    if any(b'\0' in files[HELPER_ROOT + 'LICENSES/' + name] for name in LICENSE_FILES):
-        raise ValueError('Binary data disguised as an unpacked helper license')
-    required = {HELPER_INTERNAL + name for name in ('python312.dll', 'PIL/_imaging.cp312-win_amd64.pyd', 'space_native_audio_bake.exe')}
-    if required - files.keys():
-        raise ValueError('Incomplete unpacked helper native dependencies')
-    payloads = {name.removeprefix(HELPER_ROOT): raw for name, raw in files.items() if name != HELPER_ROOT + 'build-info.json'}
-    if build_info.get('files') != inventory(payloads):
-        raise ValueError('Unpacked helper build-info file inventory differs')
-    native = {name for name in files if PurePosixPath(name).suffix.lower() in NATIVE_SUFFIXES}
-    for name in native:
-        unpacked_pe(files[name], dll=not name.endswith('.exe'))
-        if name != HELPER and b'MEI\014\013\012\013\016' in files[name]:
-            raise ValueError('Unexpected frozen archive inside a separate native helper file: ' + name)
-    raw = files[HELPER]
-    members, extract = frozen_entries(raw)
-    for name in members:
-        blob = extract(name)
-        if PurePosixPath(name).suffix.lower() in NATIVE_SUFFIXES or blob.startswith((b'MZ', b'\x7fELF')):
-            raise ValueError('Embedded native code is forbidden in the unpacked helper: ' + name)
-        if name not in ('PYZ.pyz', 'struct', 'prepare_assets', 'pyiboot01_bootstrap', 'pyi_rth_inspect',
-                        'pyimod01_archive', 'pyimod02_importers', 'pyimod03_ctypes', 'pyimod04_pywin32'):
-            raise ValueError('Unexpected resource inside the unpacked helper launcher: ' + name)
-    for name in ('prepare_assets', 'PYZ.pyz'):
-        if name not in members:
-            raise ValueError('Incomplete unpacked helper launcher: ' + name)
-    with zipfile.ZipFile(io.BytesIO(files[HELPER_INTERNAL + 'base_library.zip'])) as standard_library:
-        if len(standard_library.namelist()) != len(set(standard_library.namelist())):
-            raise ValueError('Duplicate standard-library resources')
-        if sum(info.file_size for info in standard_library.infolist()) > 128 * 1024 * 1024:
-            raise ValueError('Excessive standard-library resources')
-        for name in standard_library.namelist():
-            safe_name(name)
-            if not name.endswith('.pyc') or standard_library.read(name).startswith((b'MZ', b'\x7fELF')):
-                raise ValueError('Unexpected non-code standard-library resource: ' + name)
-    return {'sha256': digest(raw), 'bytes': sum(map(len, files.values())), 'distribution': HELPER_DISTRIBUTION,
-            'distribution_sha256': digest(encoded(inventory(payloads))), 'visible_native_files': sorted(native),
-            'launcher_embedded_members': len(members), 'embedded_native_files': 0, 'game_asset_files': 0,
-            'audio_baker_sha256': digest(files[HELPER_BAKER]),
-            'vendor_manifest_sha256': digest(vendor[VENDOR + 'UPSTREAM.json'])}
-
-
-def helper_entries(helper_dir, vendor, expected_sha=None, expected_tree_sha=None):
-    paths = sorted(helper_dir.rglob('*'))
-    if any(path.is_symlink() for path in paths):
-        raise ValueError('Aliased file/directory in unpacked helper')
-    files = {HELPER_ROOT + path.relative_to(helper_dir).as_posix(): read_file(helper_dir, path.relative_to(helper_dir).as_posix())
-             for path in paths if path.is_file()}
-    info = audit_helper(files, vendor, json.loads(files[HELPER_ROOT + 'build-info.json']))
-    if expected_sha and info['sha256'] != expected_sha.lower():
-        raise ValueError('Frozen helper does not match the explicitly pinned SHA-256')
-    if expected_tree_sha and info['distribution_sha256'] != expected_tree_sha.lower():
-        raise ValueError('Unpacked helper does not match the explicitly pinned distribution SHA-256')
-    return files, info
 
 
 def inventory(entries):
@@ -355,8 +199,7 @@ def markdown_links(entries, documents=None):
     # Vendored upstream license references describe that upstream repository;
     # they are preserved verbatim. Check all authored user/developer guides.
     if documents is None:
-        documents = [n for n in entries if n.endswith('.md') and not n.startswith((VENDOR, HELPER_INTERNAL + 'vendor/'))
-                     and not n.startswith('tools/windows-x86_64/LICENSES/')]
+        documents = [n for n in entries if n.endswith('.md') and not n.startswith(VENDOR)]
     for document in documents:
         try:
             guide = entries[document].decode('utf-8')
@@ -391,26 +234,21 @@ def stock_manifest(manifest, kind):
 
 
 def audit_entries(entries, kind):
-    helper_files = {name: raw for name, raw in entries.items() if name.startswith(HELPER_ROOT)} if kind == 'runtime' else {}
-    if kind == 'runtime':
-        vendor = {name: raw for name, raw in entries.items() if name.startswith(VENDOR)}
-        audit_helper(helper_files, vendor, json.loads(helper_files[HELPER_ROOT + 'build-info.json']))
-    allowed_binaries = ({DLL} | {name for name in helper_files if PurePosixPath(name).suffix.lower() in NATIVE_SUFFIXES}) if kind == 'runtime' else set()
+    allowed_binaries = {DLL, BAKER} if kind == 'runtime' else set()
     for name, raw in entries.items():
         path = safe_name(name)
         if any(part.lower() in FORBIDDEN_PARTS for part in path.parts) or path.name.lower() in FORBIDDEN_NAMES:
             raise ValueError('Private/cache/game-data path in release: ' + name)
-        if name in helper_files:
-            continue  # audited against the precise unpacked runtime/source allowlist above
         suffix = path.suffix.lower()
         if suffix in FORBIDDEN_SUFFIXES or '.rgba.' in path.name.lower():
             raise ValueError('Game/built asset extension is forbidden: ' + name)
         if suffix in NATIVE_SUFFIXES:
             if name not in allowed_binaries:
                 raise ValueError('Unapproved binary in release: ' + name)
-            unpacked_pe(raw, dll=not name.endswith('.exe'))
-        elif (suffix not in TEXT_SUFFIXES and path.name not in ('LICENSE', 'COPYING', 'STANDALONE', SUMS, '.gitattributes')
-              and name not in {'tools/windows-x86_64/LICENSES/' + license_name for license_name in LICENSE_FILES}):
+            unpacked_pe(raw, dll=name == DLL)
+            if b'MEI\014\013\012\013\016' in raw:
+                raise ValueError('Frozen Python archives are not part of offline preparation')
+        elif suffix not in TEXT_SUFFIXES and path.name not in ('LICENSE', 'COPYING', 'STANDALONE', SUMS, '.gitattributes'):
             raise ValueError('File is outside the release text/source allowlist: ' + name)
         elif b'\0' in raw:
             raise ValueError('Binary data disguised as source/text: ' + name)
@@ -418,6 +256,16 @@ def audit_entries(entries, kind):
     if binaries != allowed_binaries:
         raise ValueError('Release binary set is incomplete')
     manifest = stock_manifest(json.loads(entries['openrac-mod.json']), kind)
+    vendor = json.loads(entries[VENDOR + 'UPSTREAM.json'])['files']
+    expected = set(DOCS + HEADERS + EXAMPLES + TOOLS) | allowed_binaries | {'openrac-mod.json'}
+    expected.update({VENDOR + 'UPSTREAM.json', VENDOR + 'STANDALONE'})
+    expected.update(VENDOR + name for name in vendor)
+    if kind == 'source':
+        expected.update(SOURCE_ONLY)
+    if entries.keys() != expected:
+        raise ValueError('Unexpected or missing release files: ' + str(sorted(expected ^ entries.keys())))
+    if inventory({name: entries[VENDOR + name] for name in vendor}) != vendor:
+        raise ValueError('Vendored source inventory differs')
     return {'files': len(entries), 'bytes': sum(map(len, entries.values())),
             'extensions': dict(sorted(Counter(PurePosixPath(name).suffix.lower() or '[none]' for name in entries).items())),
             'binaries': sorted(binaries), 'game_asset_files': 0, 'stock_manifest': manifest,
@@ -425,13 +273,11 @@ def audit_entries(entries, kind):
             'guide_local_links': markdown_links(entries)}
 
 
-def with_audit(entries, kind, helper_info=None):
+def with_audit(entries, kind):
     result = audit_entries(entries, kind)
     report = {'schema': 1, 'id': MOD_ID, 'version': VERSION, 'kind': kind,
               'sdk': SDK_METADATA, 'validation_scope': VALIDATION_SCOPE,
               'game_assets_included': False, 'content_audit': result, 'files': inventory(entries)}
-    if helper_info:
-        report['helper'] = helper_info
     files = dict(entries)
     files[AUDIT] = encoded(report)
     files[SUMS] = checksums(files)
@@ -444,7 +290,7 @@ def write_zip(path, entries):
             info = zipfile.ZipInfo(name, STAMP)
             info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = (0o100755 if name in (DLL, HELPER) else 0o100644) << 16
+            info.external_attr = (0o100755 if name in (DLL, BAKER) else 0o100644) << 16
             archive.writestr(info, raw, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
@@ -467,16 +313,10 @@ def verify_archive(path):
     payloads = {n: r for n, r in entries.items() if n not in (SUMS, AUDIT)}
     if report['files'] != inventory(payloads) or report['content_audit'] != audit_entries(payloads, kind):
         raise ValueError('Release audit inventory differs')
-    if kind == 'runtime':
-        vendor = {n: r for n, r in entries.items() if n.startswith(VENDOR)}
-        actual = audit_helper({name: raw for name, raw in entries.items() if name.startswith(HELPER_ROOT)}, vendor,
-                              json.loads(entries[HELPER_ROOT + 'build-info.json']))
-        if report['helper'] != actual:
-            raise ValueError('Frozen helper audit differs')
     return {'verified': True, 'kind': kind, 'files': len(entries), 'sha256': digest(path.read_bytes()), 'game_asset_files': 0}
 
 
-def package(build_package, helper_dir, out, mod_root=MOD_ROOT, expected_helper_sha=None, expected_helper_tree_sha=None):
+def package(build_package, audio_baker, out, mod_root=MOD_ROOT):
     out = out.resolve()
     if out.exists():
         raise ValueError('Release output must be a NEW directory')
@@ -487,10 +327,12 @@ def package(build_package, helper_dir, out, mod_root=MOD_ROOT, expected_helper_s
     common = {name: read_file(mod_root, name) for name in DOCS + HEADERS + EXAMPLES + TOOLS}
     vendor = vendor_entries(mod_root)
     common.update(vendor)
-    helper, helper_info = helper_entries(helper_dir, vendor, expected_helper_sha, expected_helper_tree_sha)
-    runtime = {**common, **helper, 'openrac-mod.json': manifest_raw, DLL: read_file(build_package, DLL)}
+    if audio_baker.name != 'space_native_audio_bake.exe':
+        raise ValueError('Expected the standalone space_native_audio_bake.exe')
+    runtime = {**common, BAKER: read_file(audio_baker.parent, audio_baker.name),
+               'openrac-mod.json': manifest_raw, DLL: read_file(build_package, DLL)}
     source = {**common, **{name: read_file(mod_root, name) for name in SOURCE_ONLY}}
-    runtime = with_audit(runtime, 'runtime', helper_info)
+    runtime = with_audit(runtime, 'runtime')
     source = with_audit(source, 'source')
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.' + out.name + '.packaging-', dir=out.parent) as temporary:
@@ -502,7 +344,7 @@ def package(build_package, helper_dir, out, mod_root=MOD_ROOT, expected_helper_s
         write_zip(stage / source_name, source)
         artifacts = {name: verify_archive(stage / name) for name in (runtime_name, source_name)}
         external = {'schema': 1, 'id': MOD_ID, 'version': VERSION, 'sdk_commit': SDK_COMMIT,
-                    'validation_scope': VALIDATION_SCOPE, 'game_assets_included': False, 'helper': helper_info, 'artifacts': artifacts}
+                    'validation_scope': VALIDATION_SCOPE, 'game_assets_included': False, 'artifacts': artifacts}
         (stage / 'release-audit.json').write_bytes(encoded(external))
         (stage / SUMS).write_bytes(checksums({p.name: p.read_bytes() for p in stage.iterdir() if p.is_file()}))
         if out.exists():
@@ -514,24 +356,17 @@ def package(build_package, helper_dir, out, mod_root=MOD_ROOT, expected_helper_s
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-package', type=Path, help='CMake-generated package/space_voyages folder')
-    parser.add_argument('--helper-dir', type=Path, help='Fresh unpacked helper folder with _internal, LICENSES and build-info.json')
+    parser.add_argument('--audio-baker', type=Path, help='Standalone native offline audio renderer')
     parser.add_argument('--out', type=Path, help='NEW output directory for runtime/source ZIPs, audit and SHA256SUMS')
-    parser.add_argument('--helper-sha256', help='Optional explicit SHA-256 pin for the reviewed unpacked helper launcher')
-    parser.add_argument('--helper-tree-sha256', help='Optional SHA-256 pin for the complete unpacked helper file inventory')
     parser.add_argument('--verify', type=Path, help='Audit an existing runtime or source release archive')
     args = parser.parse_args(argv)
-    if args.helper_sha256 and not re.fullmatch('[0-9a-fA-F]{64}', args.helper_sha256):
-        parser.error('--helper-sha256 must have 64 hexadecimal characters')
-    if args.helper_tree_sha256 and not re.fullmatch('[0-9a-fA-F]{64}', args.helper_tree_sha256):
-        parser.error('--helper-tree-sha256 must have 64 hexadecimal characters')
     try:
         if args.verify:
             result = verify_archive(args.verify)
-        elif args.build_package and args.helper_dir and args.out:
-            result = package(args.build_package.resolve(), args.helper_dir.resolve(), args.out,
-                             expected_helper_sha=args.helper_sha256, expected_helper_tree_sha=args.helper_tree_sha256)
+        elif args.build_package and args.audio_baker and args.out:
+            result = package(args.build_package.resolve(), args.audio_baker, args.out)
         else:
-            parser.error('provide --build-package, --helper-dir and --out, or --verify')
+            parser.error('provide --build-package, --audio-baker and --out, or --verify')
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, ValueError, KeyError, struct.error, zipfile.BadZipFile) as error:

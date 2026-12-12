@@ -1,142 +1,84 @@
 # Guida rapida / Quick start
 
-**Space Voyages 0.9.0-preview.4 · Windows x64 · official public SDK 1.42**
+**Space Voyages 0.9.0-preview.5 · Windows x64 · official public SDK 1.42**
 
 [Italiano](#italiano) · [English](#english) · [Comandi / Controls](#comandi--controls)
 
-[Download the complete Windows ZIP](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.4).
-The preview was tested from Kerwan to Novalis on the official PAL client.
-See the [validation record](VALIDATION.md) for the exact tested builds.
+[Download the complete Windows ZIP](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.5).
 
 ## Italiano
 
-### Prima di iniziare
+Usa OpenRAC per Windows x64, canale di sviluppo ufficiale, API mod 1.42 e il
+tuo disco PAL Europa v2.00 (`SCES_509.16`) importato con il launcher.
+Conserva una copia dei salvataggi prima di provare la preview.
 
-Usa il **canale di sviluppo ufficiale** di OpenRAC per Windows x64 con
-**interfaccia mod pubblica 1.42** e il tuo disco **PAL Europa v2.00** (`SCES_509.16`, SCES-50916), importato con
-la normale preparazione del gioco. Non servono bridge, patch al client o un
-eseguibile OpenRAC modificato. La mod non include il gioco né le sue risorse.
-
-La cartella della mod installata e la sua cartella dati devono essere scrivibili.
-Mantieni disponibile l'ISO importata: il solo eseguibile estratto non basta.
-Conserva i tuoi salvataggi prima di provare una preview.
-
-### Installazione e primo volo
-
-1. In **Mods → Add a mod** importa il pacchetto completo
-   `space-voyages-0.9.0-preview.4-windows-x86_64.zip`. Attiva Space Voyages e
-   l'interruttore Mods del gioco. Non copiare soltanto la DLL.
-2. Lascia vuota **Scene assets folder / Cartella risorse** (`assets_directory`).
-   Avvia il gioco normalmente dallo stesso profilo OpenRAC.
-3. Attendi la preparazione locale iniziale: può richiedere diversi minuti.
-   L'estrattore incluso non richiede Python o un editor separato.
-4. Carica una campagna e sali su una nave già ottenuta. Croce conferma la
-   partenza; Triangolo fa scendere. Dopo un decollo idoneo inizia il volo libero;
-   le partenze narrative obbligatorie mantengono il viaggio originale.
-5. Avvicinati a una meta sbloccata e premi Triangolo quando compare il prompt
-   di atterraggio. Le coordinate della campagna restano necessarie.
-
-### Risorse locali e problemi comuni
-
-L'estrattore legge il disco senza modificarlo e crea **due cache**: i dati
-canonici nella cartella dati della mod e i modelli/audio per le API ufficiali
-nella cartella della mod installata. Entrambe restano sul tuo PC e vengono
-riutilizzate. La [struttura condivisa](#cartelle--folders) mostra percorsi e log;
-[ASSET_PREPARATION.md](ASSET_PREPARATION.md) spiega i dettagli.
-
-| Problema | Cosa controllare |
-| --- | --- |
-| Mod rifiutata dal launcher | Interfaccia pubblica 1.42, Windows x64 e profilo PAL v2.00 |
-| Estrattore mancante | Reinstalla tutto il pacchetto, mantenendo la struttura delle cartelle |
-| Preparazione del disco fallita | Leggi `prepare-pal.log`; verifica ISO e cartella dati del profilo |
-| Preparazione delle risorse native fallita | Leggi `prepare-native.log`; verifica spazio libero e scrittura nella mod installata |
-| Vecchia cartella risorse configurata | Svuota `assets_directory` per tornare alla preparazione automatica |
-| Cache danneggiata | La mod prova una nuova cartella `-retry-N`; controlla i log se gli slot disponibili sono esauriti |
-
-Non rinominare un disco di un'altra revisione per farlo sembrare compatibile.
-NTSC-U dispone di un profilo di estrazione, ma non è abilitato per il volo in
-questa preview PAL. PAL v1 e versioni giapponesi non sono supportate.
+1. Importa `space-voyages-0.9.0-preview.5-windows-x86_64.zip` da **Mods → Add a mod**.
+   Chiudi OpenRAC. Installa Python 3.12 per Windows se manca.
+2. Apri PowerShell nella cartella **installata** `<dati gioco>\plugins\space-voyages`,
+   dove trovi `openrac-mod.json`. Esegui i due comandi qui sotto. Il primo
+   installa Pillow da PyPI. Il secondo prepara le risorse dal tuo disco e
+   avvia il convertitore audio locale incluso nel pacchetto.
+3. Attendi il messaggio `PAL caches verified`. Riavvia OpenRAC, abilita Mods
+   e Space Voyages e lascia vuota **Cartella risorse**. Sali su una nave già
+   ottenuta e premi Croce. I viaggi obbligatori della storia rimangono invariati.
+4. Se l'ISO è altrove, usa il comando con `--data` riportato sotto indicando
+   il percorso reale. Se una cache manca o è danneggiata, ripeti il secondo
+   comando a gioco chiuso. I dati precedenti rimangono intatti.
 
 ## English
 
-### Before starting
+Use the official OpenRAC Windows x64 development channel with public mod
+API 1.42 and your own PAL Europe v2.00 disc (`SCES_509.16`) imported through
+the launcher. Back up your saves before trying this preview.
 
-Use the official OpenRAC **development channel** for Windows x64 with
-**public mod interface 1.42** and your own **PAL Europe v2.00** disc (`SCES_509.16`, SCES-50916), imported through
-the normal game setup. No bridge, client patch or replacement OpenRAC executable
-is needed. The mod includes neither the game nor its resources.
+1. Import `space-voyages-0.9.0-preview.5-windows-x86_64.zip` through **Mods → Add a mod**.
+   Close OpenRAC. Install Python 3.12 for Windows if needed.
+2. Open PowerShell in the **installed** `<game-data>\plugins\space-voyages`
+   folder containing `openrac-mod.json`. Run the two commands below. The first
+   installs Pillow from PyPI. The second reads your disc and runs the bundled
+   offline audio renderer.
+3. Wait for `PAL caches verified`. Restart OpenRAC, enable Mods and Space Voyages,
+   and leave **Scene assets folder** empty. Board an acquired ship and press
+   Cross. Mandatory story trips retain native travel.
+4. For a different ISO location use the `--data` example below with your actual
+   path. For missing or damaged caches, close the game and repeat the second
+   command. Existing directories are preserved.
 
-The installed mod folder and its mod data folder must be writable. Keep the
-imported ISO available: an extracted boot executable alone is insufficient.
-Keep a copy of your saves before trying a preview.
+## Preparazione / Setup
 
-### Install and take off
+```powershell
+py -3.12 -m pip install -r tools/requirements-assets-build.txt
+py -3.12 tools/prepare_local.py
+```
 
-1. Import the complete `space-voyages-0.9.0-preview.4-windows-x86_64.zip`
-   through **Mods → Add a mod**. Enable Space Voyages and the game's Mods switch.
-   Keep the whole package rather than copying only its DLL.
-2. Leave **Scene assets folder / Cartella risorse** (`assets_directory`) empty.
-   Start the game normally from the same OpenRAC profile.
-3. Allow several minutes for first-run local preparation. The bundled extractor
-   requires no Python installation or separate editor.
-4. Load a campaign and board an acquired ship. Cross confirms departure;
-   Triangle disembarks. Eligible trips enter freeflight after the original
-   takeoff; mandatory story trips retain native travel.
-5. Approach an unlocked destination and press Triangle when its landing prompt
-   appears. Campaign coordinates remain required.
+ISO in un altro percorso / ISO at another location
 
-### Local resources and troubleshooting
-
-The extractor reads your disc without changing it and creates **two caches**:
-canonical resources in the mod data directory, then models/audio for official
-APIs under the installed mod folder. Both stay on your PC and are reused.
-The [folder layout](#cartelle--folders) identifies the caches and logs;
-[ASSET_PREPARATION.md](ASSET_PREPARATION.md) explains preparation and verification.
-
-| Problem | Check |
-| --- | --- |
-| Launcher rejects the mod | Public interface 1.42, Windows x64 and a PAL v2.00 profile |
-| Extractor missing | Reinstall the complete archive with its folder layout intact |
-| Disc preparation failed | Read `prepare-pal.log`; check the profile's ISO and game data directory |
-| Native resource preparation failed | Read `prepare-native.log`; check free space and write access to the installed mod folder |
-| Old configured resource path | Clear `assets_directory` to restore automatic preparation |
-| Damaged cache | The mod tries a fresh `-retry-N` sibling; read the logs if all retry slots are occupied |
-
-Do not rename a different disc revision to make it appear compatible. NTSC-U
-has an extraction profile, but its gameplay is not enabled by this PAL preview.
-PAL v1 and Japanese revisions are unsupported.
+```powershell
+py -3.12 tools/prepare_local.py --data "D:\Discs\disc.iso"
+```
 
 ## Cartelle / Folders
 
-Install the complete package in the selected game's plugin directory.
-Installa il pacchetto completo nella cartella plugin del gioco selezionato:
-
 ```text
-<game-data>/plugins/space-voyages/
-  openrac-mod.json
-  lib/windows-x86_64/space_voyages.dll
-  tools/windows-x86_64/space-voyages-assets.exe
-  tools/windows-x86_64/_internal/...  # extractor runtime / runtime estrattore
-  tools/windows-x86_64/LICENSES/...
-  assets/native-sdk42-v1-pal/...       # generated locally / generata localmente
-
-<mod-data>/scene-assets/
-  native-assets-v1-pal/...            # generated locally / generata localmente
-  prepare-pal.log
-  prepare-native.log
+<game-data>/
+  iso_data/rac1/disc.iso
+  plugins/space-voyages/
+    openrac-mod.json
+    lib/windows-x86_64/space_voyages.dll
+    tools/prepare_local.py
+    tools/windows-x86_64/space_native_audio_bake.exe
+    assets/native-assets-v1-pal/
+    assets/native-sdk42-v1-pal/
 ```
 
-`<mod-data>` is the host-provided data directory for Space Voyages, distinct
-from the installed plugin folder. Generated cache folders may have `-retry-N`
-suffixes. Neither cache is shipped in the archive. Keep source game data and
-generated output separate. The launcher owns enable state, order and settings
-in `plugins.json`; no custom launch script or `--levels` replacement is needed.
+La preparazione richiede diversi minuti, circa 2 GiB temporanei e permessi di
+scrittura nella cartella installata. Le due cache restano sul PC. Il gioco
+non avvia Python. Ripeti la preparazione se un aggiornamento rimuove le cache.
 
-`<mod-data>` indica la cartella dati assegnata dall'host a Space Voyages, distinta
-dalla mod installata. Le cache possono avere il suffisso `-retry-N` e non sono
-incluse nell'archivio. Mantieni separati dati sorgente e output generato.
-Il launcher gestisce attivazione, ordine e impostazioni in `plugins.json`;
-non serve uno script di avvio o sostituire `--levels`.
+Setup takes several minutes, roughly 2 GiB of temporary space and write access
+to the installed folder. Keep both generated caches private. The game does not
+start Python. Repeat setup if a mod update removes the caches. See the
+[cache guide](ASSET_PREPARATION.md) and [validation record](VALIDATION.md).
 
 ## Comandi / Controls
 

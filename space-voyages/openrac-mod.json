@@ -2,11 +2,10 @@
   "format": 2,
   "id": "space-voyages",
   "name": "Space Voyages",
-  "version": "0.9.0-preview.4",
+  "version": "0.9.0-preview.5",
   "author": "noire342",
   "license": "GPL-3.0-or-later",
   "api": "1.42",
-  "reads_games": ["rac1"],
   "description": "Free space flight with the original takeoff and landing sequences, asteroid fields, ship weapons and Gemlik audio.\n\nVolo libero nello spazio con decollo e atterraggio originali, campi di asteroidi, armi di bordo e audio di Gemlik.",
   "games": {
     "rac1": [

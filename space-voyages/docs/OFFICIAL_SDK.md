@@ -1,6 +1,6 @@
 # Official SDK: stock-client build
 
-Space Voyages **0.9.0-preview.4** targets the official OpenRAC public mod
+Space Voyages **0.9.0-preview.5** targets the official OpenRAC public mod
 interface **1.42**, Windows x64 and **PAL Europe v2.00** (`SCES_509.16`).
 It is a normal mod using the stock client's public presentation APIs and named
 ship hooks. No private scene/audio transport, source patch or replacement
@@ -19,7 +19,7 @@ sequences and the selected canonical carrier. The autosave hook
 per-save mod-data lifecycle. Mandatory story travel remains native.
 
 Space presentation uses official camera, visibility, prop and overlay APIs.
-The mod prepares plugin-local GLB models and WAV effects from a verified local
+Offline setup prepares plugin-local GLB models and WAV effects from a verified local
 canonical cache. The engine owns rendering and sound playback. Original Gemlik
 music uses the native PAL streaming path; sound effects use public sound
 handles. Game Music/Effects settings and OpenRAC master volume remain applicable.
@@ -59,45 +59,33 @@ ctest --test-dir build/space-voyages -C Release --output-on-failure
 SDK 1.42 selects the stock backend by default; the explicit option makes the
 intended build clear. CMake generates an API 1.42 manifest with the named ship
 hooks. The output is `build/space-voyages/package/space_voyages`.
-A mod-only build does not create the bundled extractor.
+A mod-only build does not create the offline audio renderer.
 
 ## Build the complete Windows package
 
-In a separate Python 3.12 build environment, install the pinned build-only
-dependencies and freeze the extractor:
+With Python 3.12, CMake and the x64 MSVC toolchain, run
 
 ```powershell
 python -m pip install -r tools/requirements-assets-build.txt
-python tools/freeze_assets.py --out build/extractor --work build/extractor-work
-python tools/package_release.py --build-package build/space-voyages/package/space_voyages --helper-dir build/extractor --out dist/space-voyages
+cmake -S tools/audio_bake -B build/audio -A x64
+cmake --build build/audio --config Release
+python tools/package_release.py --build-package build/space-voyages/package/space_voyages --audio-baker build/audio/Release/space_native_audio_bake.exe --out dist/space-voyages
+python tools/check_catalog.py --catalog "<OpenRAC/openrac-mods checkout>" --dist dist/space-voyages
 ```
 
-The output directory must be new. It receives the installable Windows ZIP,
-corresponding source ZIP, release audit and SHA-256 checksums. The frozen helper
-ships its native runtimes and offline audio helper as separate files under
-`_internal/`, alongside its license notices. Packaging reads no game installation. Players need no Python or separate editor.
+The output directory must be new. It receives the Windows ZIP, corresponding
+source ZIP, release audit and SHA-256 checksums. The only native files are the
+mod DLL and offline audio renderer. Python and Pillow are setup prerequisites
+installed separately. Keep game files, prepared caches and private captures
+out of the release. The catalog check uses the official upstream scanner and
+tests the extracted script without a game disc.
 
-Only code, authored resources, runtime dependencies and notices belong in the
-public package. Exclude client executables, disc images, extracted models,
-textures/audio, caches, cards and RAM captures. The explicit packager audits
-its allowlist and matching source. [ASSET_PREPARATION.md](ASSET_PREPARATION.md)
-documents the local-only output and cache verification.
+## Before the first launch
 
-## First launch
-
-The public `game_data_dir` service locates the player's installed game data.
-Leave `assets_directory` empty for automatic setup. The helper first creates
-`<mod-data>/scene-assets/native-assets-v1-pal`, then the stock API representation
-at `<plugin>/assets/native-sdk42-v1-pal`. These separate caches are required
-because public file-loading APIs resolve resources within the installed plugin.
-The source ISO remains unchanged; both output locations must be writable.
-
-Completed verified caches are reused. Failed or damaged output is not
-silently accepted: preparation uses a fresh sibling retry folder. Logs are
-`<mod-data>/scene-assets/prepare-pal.log` and `prepare-native.log`.
-See the [IT/EN quick start](QUICKSTART.md) for installation and recovery.
-The optional Original/Garage hull still requires separately validated provider
-resources; disc preparation does not create a live cockpit capture.
+Run the [IT/EN setup steps](QUICKSTART.md) from the installed plugin. Both
+caches live under its `assets` directory. The game reads verified resources
+without starting a preparation process. See the [cache guide](ASSET_PREPARATION.md)
+for compatibility, retries and verification.
 
 ## Verification and rollback
 
@@ -105,7 +93,7 @@ Host suites exercise capability guards, services, travel state/control paths,
 prop/overlay submissions, native-audio calls, provider bounds and asset/cache
 orchestration. They do not prove actual GPU output, audible playback, campaign
 travel, saves or frame pacing. Those require native checks against the exact
-packaged DLL and official client. Release publication stays gated on that proof.
+packaged DLL and official client. See [validation](VALIDATION.md) for what has been tested.
 
 Historical [22 November evidence](validation/official-sdk-2026-11-22.json)
 concerns the older bridge-based 0.8.4 artifacts, including its private local

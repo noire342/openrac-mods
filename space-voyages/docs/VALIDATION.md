@@ -1,5 +1,17 @@
 # Validation — Space Voyages on the official client
 
+## Preview.5 offline setup
+
+The Windows host run with SDK 1.42 passed 45 C++ tests and 105 Python tests
+with six optional skips. The SDK checker accepted both manifests. The new
+setup tests use synthetic fixtures for missing discs, local discovery,
+interrupted conversion, retry slots and reuse. CI scans the exact MSVC
+archive with [OpenRAC's scanner](https://github.com/OpenRAC/openrac-mods/tree/1c4fb544fd5174111ce59366e88ee8460ce6c515/tools).
+There is no full-disc or in-game receipt for preview.5. Earlier flight results
+below apply only to their original builds.
+
+## Earlier stock previews
+
 The Windows preview ran on the official OpenRAC PAL development client with
 interface 1.42. The [stock-client receipt](validation/stock-sdk42.json) records
 the exact preview.2 client, helper and mod hashes. All sessions used isolated

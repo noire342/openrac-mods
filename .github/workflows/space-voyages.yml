@@ -83,23 +83,31 @@ jobs:
         run: >-
           python build-deps/openrac/sdk/tools/package_mod.py --check
           space-voyages/openrac-mod.json build-space/package/space_voyages/openrac-mod.json
-      - name: Freeze the code-only Windows asset preparer
-        if: runner.os == 'Windows'
-        run: >-
-          python space-voyages/tools/freeze_assets.py
-          --out build-helper/windows-x86_64 --work build-helper/work
-          --audio-baker "${{ github.workspace }}/build-audio/${{ matrix.audio_helper }}"
-      - name: Build and audit deterministic Windows release and corresponding source
+      - name: Build and verify Windows and corresponding source archives
         if: runner.os == 'Windows'
         run: >-
           python space-voyages/tools/package_release.py
           --build-package build-space/package/space_voyages
-          --helper-dir build-helper/windows-x86_64 --out dist-space
+          --audio-baker "${{ github.workspace }}/build-audio/${{ matrix.audio_helper }}" --out dist-space
+      - name: Check out the OpenRAC catalog scanner
+        if: runner.os == 'Windows'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OpenRAC/openrac-mods
+          ref: 1c4fb544fd5174111ce59366e88ee8460ce6c515
+          path: build-deps/catalog
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Scan the actual ZIP and smoke-test its offline setup
+        if: runner.os == 'Windows'
+        run: >-
+          python space-voyages/tools/check_catalog.py
+          --catalog build-deps/catalog --dist dist-space
       - name: Upload code-only Windows artifacts
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: space-voyages-0.9.0-preview.4-windows-x86_64
+          name: space-voyages-0.9.0-preview.5-windows-x86_64
           path: |
             dist-space/*.zip
             dist-space/SHA256SUMS
@@ -112,3 +120,36 @@ jobs:
           name: space-voyages-tests-${{ matrix.os }}
           path: build-space/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  publish:
+    name: Publish the tested Windows preview
+    needs: host
+    if: >-
+      github.repository == 'noire342/openrac-mods' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/release/space-voyages-0.9.0-preview.5' &&
+      startsWith(github.event.head_commit.message, 'Release Space Voyages 0.9.0-preview.5')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: 0.9.0-preview.5
+    steps:
+      - name: Check artifact hashes and create a prerelease at this commit
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -n "space-voyages-$VERSION-windows-x86_64" -D dist
+          cd dist
+          sha256sum --strict -c SHA256SUMS
+          tag="space-voyages-v$VERSION"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Space Voyages $VERSION" \
+            --notes "Windows x64, official OpenRAC mod API 1.42, R&C1 PAL v2.00. Install the Windows ZIP and follow the [Italian/English setup guide](https://github.com/$GH_REPO/blob/$tag/space-voyages/docs/QUICKSTART.md) before playing.
+
+          **Setup changed.** Prepare your own disc locally with Python 3.12 and Pillow 13.0.0. The readable setup script invokes the included offline audio renderer. The game only reads prepared resources. No Python runtime, Pillow binaries, PyInstaller bundle or game assets are shipped.
+
+          Fixes the packaging findings in OpenRAC/openrac-mods#422. The release passed host tests and the pinned OpenRAC catalog scan. A fresh full-disc and in-game run of this preview is still pending. Back up your saves." \
+            "space-voyages-$VERSION-windows-x86_64.zip" "space-voyages-$VERSION-source.zip" release-audit.json SHA256SUMS

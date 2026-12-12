@@ -204,13 +204,9 @@ def audio_baker(explicit=None):
         path = explicit.resolve()
     else:
         name = 'space_native_audio_bake.exe' if os.name == 'nt' else 'space_native_audio_bake'
-        # Unpacked builds keep the matching native helper in the visible _internal folder.
-        candidates = [HERE / name, HERE / 'windows-x86_64' / name]
-        if getattr(sys, 'frozen', False):
-            candidates.insert(0, Path(sys._MEIPASS) / name)
-        path = next((p for p in candidates if p.is_file()), candidates[0])
+        path = HERE / 'windows-x86_64' / name if os.name == 'nt' else HERE / name
     if not path.is_file():
-        raise ValueError('Native audio renderer is missing. Build tools/audio_bake or use the complete release helper.')
+        raise ValueError('Native audio renderer is missing. Build tools/audio_bake or reinstall the Windows ZIP.')
     return path
 
 
@@ -393,7 +389,7 @@ def main(argv=None):
     parser.add_argument('--region', choices=('pal', 'ntsc'))
     parser.add_argument('--out', type=Path, help='New cache directory; never overwritten')
     parser.add_argument('--levels', type=Path, help='Optional unmodified OpenRAC format-4 exports; only required levels are read')
-    parser.add_argument('--audio-baker', type=Path, help='Optional matching native offline renderer (embedded in release executable)')
+    parser.add_argument('--audio-baker', type=Path, help='Optional matching native offline renderer (supplied in the Windows ZIP)')
     parser.add_argument('--verify', type=Path, help='Verify an existing complete cache without an ISO or editor installation')
     parser.add_argument('--native-from', type=Path, help='Export an existing verified SceneAssets cache to stock SDK GLB/WAV resources; --out is a NEW plugin-local folder')
     parser.add_argument('--native-out', type=Path, help='Also export stock SDK resources to this NEW plugin-local folder after ordinary preparation')
