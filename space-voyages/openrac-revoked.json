@@ -1,0 +1,6 @@
+[
+  {
+    "versions": ["0.9.0-preview.4"],
+    "reason": "Replaced the bundled Python distribution flagged in OpenRAC/openrac-mods#422. Install 0.9.0-preview.5 and follow the offline setup guide."
+  }
+]
