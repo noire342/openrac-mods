@@ -39,8 +39,10 @@ def profile(src):
         change('PCbuild/pythoncore.vcxproj', f'    <ClCompile Include="..\\{file}.c" />', '')
         change('PC/config.c', '    {"'+name+'", PyInit_'+name+'},', '')
     change('Lib/importlib/_bootstrap_external.py', '    import winreg\n', '')
-    change('Lib/importlib/_bootstrap_external.py', '    def _open_registry(key):\n',
-           '    def _open_registry(key):\n        raise OSError("No registry access in the asset host")\n')
+    change('Lib/importlib/_bootstrap_external.py',
+           '        try:\n            return winreg.OpenKey(winreg.HKEY_CURRENT_USER, key)\n'
+           '        except OSError:\n            return winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key)',
+           '        raise OSError("No registry access in the asset host")')
     change('Lib/shutil.py', "if sys.platform == 'win32':\n    import _winapi\nelse:\n    _winapi = None",
            '_winapi = None  # Use portable file operations only')
     change('PCbuild/pythoncore.vcxproj', '<AdditionalOptions>/Zm200',
@@ -73,6 +75,9 @@ def build(src, zlib, out, msbuild):
             '/p:KillPython=false', '/p:PythonForBuild=' + sys.executable,
             '/p:zlibDir=' + zlib.as_posix() + '/']
     profile(src)
+    # CPython 3.12 predates Visual Studio 18. Its default fallback is v140.
+    if subprocess.check_output([msbuild, '-version', '-nologo'], text=True).strip().startswith('18.'):
+        opts.append('/p:PlatformToolset=v145')
     # Use upstream's build-only bootstrap to produce CPython's core frozen modules.
     subprocess.run([msbuild, src/'PCbuild/_freeze_module.vcxproj', *opts], check=True)
     subprocess.run([msbuild, src/'PCbuild/pythoncore.vcxproj', *opts], check=True)

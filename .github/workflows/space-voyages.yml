@@ -54,6 +54,30 @@ jobs:
           assert actual==os.environ['OPENRAC_COMMIT'],actual;
           assert '#define OPENRAC_MOD_API_MINOR 42' in pathlib.Path('build-deps/openrac/sdk/include/openrac/openrac_mod.h').read_text();
           print('Verified official SDK commit',actual,'and interface 1.42')"
+      - name: Check out CPython 3.12.16
+        if: runner.os == 'Windows'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: python/cpython
+          ref: 2c2462afc5d978d31f3d073001fc202d269917ff
+          path: build-deps/cpython
+          persist-credentials: false
+      - name: Check out zlib 1.3.2
+        if: runner.os == 'Windows'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: madler/zlib
+          ref: da607da739fa6047df13e66a2af6b8bec7c2a498
+          path: build-deps/zlib
+          persist-credentials: false
+      - name: Build the offline asset host from source
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msbuild = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild/**/Bin/MSBuild.exe' | Select-Object -First 1
+          python space-voyages/tools/build_runtime.py --python build-deps/cpython --zlib build-deps/zlib --out space-voyages/tools/windows-x86_64 --msbuild "$msbuild"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./space-voyages/tools/windows-x86_64/space-voyages-assets.exe --self-test
       - name: Configure standalone public-SDK mod and host tests
         run: >-
           cmake -S space-voyages -B build-space
@@ -83,34 +107,12 @@ jobs:
         run: >-
           python build-deps/openrac/sdk/tools/package_mod.py --check
           space-voyages/openrac-mod.json build-space/package/space_voyages/openrac-mod.json
-      - name: Check out CPython 3.12.16
-        if: runner.os == 'Windows'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: python/cpython
-          ref: 2c2462afc5d978d31f3d073001fc202d269917ff
-          path: build-deps/cpython
-          persist-credentials: false
-      - name: Check out zlib 1.3.2
-        if: runner.os == 'Windows'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: madler/zlib
-          ref: da607da739fa6047df13e66a2af6b8bec7c2a498
-          path: build-deps/zlib
-          persist-credentials: false
-      - name: Build the offline asset host from source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $msbuild = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild/**/Bin/MSBuild.exe' | Select-Object -First 1
-          python space-voyages/tools/build_runtime.py --python build-deps/cpython --zlib build-deps/zlib --out build-runtime --msbuild "$msbuild"
       - name: Build and verify Windows and corresponding source archives
         if: runner.os == 'Windows'
         run: >-
           python space-voyages/tools/package_release.py
           --build-package build-space/package/space_voyages
-          --runtime build-runtime --out dist-space
+          --runtime space-voyages/tools/windows-x86_64 --out dist-space
       - name: Check out the OpenRAC catalog scanner
         if: runner.os == 'Windows'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
