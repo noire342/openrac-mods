@@ -11,7 +11,8 @@ class OfflineSetup(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.data = Path(tmp.name) / 'game data'
+        # Windows runners may expose TEMP through an 8.3 alias (RUNNER~1).
+        self.data = Path(tmp.name).resolve() / 'game data'
         self.plugin = self.data / 'plugins/space-voyages'
         self.plugin.mkdir(parents=True)
         setup.pipeline.write_json(self.plugin / 'openrac-mod.json', {'id': 'space-voyages'})
