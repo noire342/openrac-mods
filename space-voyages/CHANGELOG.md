@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-preview.6 — 2026-12-12
+
+- Restore automatic offline preparation from the player's imported R&C1 PAL
+  disc. Enable the mod and play. No separate Python or Pillow setup is needed.
+- Reuse verified caches from previews 4 and 5. Rebuild missing stages on demand.
+- Build a dedicated asset helper with an integrated audio renderer and a
+  reduced CPython core. Replace Pillow at runtime with RGBA and PNG operations.
+- Check the extracted Windows package and scan all native files in CI.
+
 ## 0.9.0-preview.5 — 2026-12-12
 
 - Prepare both caches before playing with Python 3.12 and Pillow 13.0.0.

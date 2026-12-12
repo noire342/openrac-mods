@@ -1,6 +1,6 @@
 # Official SDK 1.42 integration
 
-The **0.9.0-preview.5 stock-client build requires public API 1.42**.
+The **0.9.0-preview.6 stock-client build requires public API 1.42**.
 It uses official ship hooks, camera, props, overlays and sound playback.
 There is no private bridge requirement. Historical API 1.20/1.31 builds and
 private SDK 1.17 builds are separate targets with different runtime contracts.
@@ -34,11 +34,18 @@ The mod does not override the game's language.
 
 ## Local data paths
 
-The game no longer requests disc paths for preparation. The offline setup
-script prepares two verified directories under the installed plugin. Public
-prop and sound APIs resolve files relative to the plugin. A canonical pack
-from preview.4 under the per-mod data directory remains a fallback when a
-valid native cache is also present. See [ASSET_PREPARATION.md](ASSET_PREPARATION.md).
+Game paths are UTF-8 and read-only. The manifest declares `reads_games: ["rac1"]`.
+The caller supplies the path buffer. Positive results are accepted only when
+the reported path fits and its first zero terminator is at that length.
+Failures clear the first output byte, preventing reuse of a partial path.
+The host distinguishes missing game data (`0`), unavailable/short buffers
+(`OPENRAC_HOOK_UNKNOWN`) and undeclared cross-game reads (`OPENRAC_HOOK_REFUSED`).
+
+The stock backend keeps canonical data in the host's per-mod directory and
+converts it into GLB/WAV resources under the installed plugin. Public prop and
+sound file APIs use plugin-relative paths; a canonical cache alone is not the
+stock runtime representation. Both caches are local-only. See
+[ASSET_PREPARATION.md](ASSET_PREPARATION.md) for their contracts.
 
 ## Service lifetime and load ordering
 

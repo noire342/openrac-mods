@@ -4,6 +4,33 @@ import math,struct,unittest
 from asset_formats import bounded,identity,mul,pif,sphere,transform,trs,values
 
 class Formats(unittest.TestCase):
+    def test_rgba_png_and_atlas_match_reference(self):
+        import io, tempfile
+        from pathlib import Path
+        from PIL import Image
+        import rgba_image
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'atlas.png'
+            for mode in ('L', 'RGB', 'RGBA', 'P'):
+                with self.subTest(mode=mode):
+                    ref = Image.frombytes(mode, (9, 7), bytes(range(63 * len(Image.new(mode, (1, 1)).getbands()))))
+                    if mode == 'P':
+                        ref.putpalette(bytes(range(256))*3)
+                        ref.info['transparency'] = 7
+                    buf = io.BytesIO()
+                    ref.save(buf, format='PNG')
+                    buf.seek(0)
+                    actual = rgba_image.open(buf)
+                    expected = ref.convert('RGBA')
+                    self.assertEqual(actual.tobytes(), expected.tobytes())
+                    self.assertEqual(actual.getextrema(), expected.getextrema())
+                    actual.save(path)
+                    with Image.open(path) as decoded:
+                        self.assertEqual(decoded.tobytes(), expected.tobytes())
+                    box = (1, 2, 2, 6)
+                    self.assertEqual(actual.crop(box).resize((3, 4), 0).tobytes(),
+                                     expected.crop(box).resize((3, 4), Image.Resampling.NEAREST).tobytes())
+
     def test_accessor_normalized_quaternion(self):
         doc={'accessors':[{'bufferView':0,'componentType':5122,'count':1,'type':'VEC4','normalized':True}],
              'bufferViews':[{'byteOffset':0,'byteLength':8}]}

@@ -1,6 +1,6 @@
 # Local game asset preparation
 
-**0.9.0-preview.5 · official SDK 1.42 stock client · Windows x64 / PAL v2.00**
+**0.9.0-preview.6 · official SDK 1.42 stock client · Windows x64 / PAL v2.00**
 
 The public Space Voyages package contains **zero Ratchet & Clank assets**.
 It ships executable/source tools and their licenses. Models, textures, fonts,
@@ -10,39 +10,42 @@ device, changes the source ISO/exports, or requires a private RAM capture.
 
 ## Two local caches
 
-Install the full Windows ZIP, close OpenRAC and follow the
-[quick start](QUICKSTART.md). The player runs `tools/prepare_local.py` with
-Python 3.12 and Pillow 13.0.0. It uses the included OpenRAC readers and
-`tools/windows-x86_64/space_native_audio_bake.exe` to prepare two directories.
+Install the complete Windows ZIP, enable the mod and play. See the
+[quick start](QUICKSTART.md). Leave `assets_directory` empty. The mod starts
+`tools/windows-x86_64/space-voyages-assets.exe` directly when a cache is needed.
+It runs the packaged source with a dedicated CPython 3.12.16 build.
+The native OpenRAC audio renderer is linked into the same process. PNG and atlas
+operations use the included readers and zlib. No separate Python or Pillow
+installation, network connection or extra command is needed.
 
-| Cache | Location under the installed plugin | Purpose |
+| Cache | Default location | Purpose |
 | --- | --- | --- |
-| Canonical | `assets/native-assets-v1-pal` | Verified scene data |
-| SDK | `assets/native-sdk42-v1-pal` | GLB models, images and WAV effects |
+| Canonical | `<mod-data>/scene-assets/native-assets-v1-pal` | Verified scene data |
+| SDK | `<plugin>/assets/native-sdk42-v1-pal` | GLB models, images and WAV effects |
 
-Leave `assets_directory` empty. On load, the DLL checks the caches without
-running a program. It can still read a verified canonical cache from
-`<mod-data>/scene-assets` when the local canonical cache is absent. The SDK
-always needs the plugin-relative resources. Keep all generated data private.
+The mod also checks the plugin-local canonical cache from preview.5. A
+verified cache is reused without starting the extractor. The SDK cache must
+stay in the plugin directory. Keep all generated data private.
 
-The script looks for `<game-data>/iso_data/rac1/disc.iso`. Use `--data` for
-another ISO path or directory. The boot executable's size and SHA-1 identify
-the region. The setup command targets PAL Europe v2.00 (`SCES_509.16`).
-It verifies and reuses complete caches, including after an interrupted second
-stage. Corrupt outputs stay untouched and a free `-retry-N` sibling is used.
-If all 16 slots are occupied, move obsolete caches elsewhere first.
+OpenRAC provides its game data path. The reader looks for the player's ISO,
+including `iso_data/rac1/disc.iso`, and checks the boot executable size and
+SHA-1 for PAL Europe v2.00 (`SCES_509.16`). A failed or interrupted build
+can be retried at the next launch. Existing corrupt outputs are kept and a free
+`-retry-N` sibling is used. If all 16 slots are occupied, move obsolete caches
+elsewhere first.
 
-## Manual conversion and verification
+## Developer verification
 
-For developers, the underlying CLI accepts a PAL or NTSC-U canonical disc.
-Use new output directories. Run these commands from the installed plugin
-directory with the same Python environment as setup.
+These optional commands exercise the packaged helper from the installed folder.
+Use new output directories for manual conversion.
 
 ```powershell
-py -3.12 tools/prepare_assets.py --data "D:\Discs\disc.iso" --region pal --out assets/native-assets-v1-pal
-py -3.12 tools/prepare_assets.py --verify assets/native-assets-v1-pal --region pal
-py -3.12 tools/prepare_assets.py --native-from assets/native-assets-v1-pal --region pal --out assets/native-sdk42-v1-pal
-py -3.12 tools/prepare_assets.py --verify-native assets/native-sdk42-v1-pal
+$helper = "./tools/windows-x86_64/space-voyages-assets.exe"
+& $helper --self-test
+& $helper --data "D:/Discs/disc.iso" --region pal --out local-assets/pal
+& $helper --verify local-assets/pal --region pal
+& $helper --native-from local-assets/pal --region pal --out local-assets/sdk
+& $helper --verify-native local-assets/sdk
 ```
 
 `--native-from` converts a verified canonical pack into GLB groups and 16-bit
@@ -63,7 +66,8 @@ does not enable the PAL-only stock gameplay manifest or certify NTSC audio.
 ## First preparation
 
 Allow several minutes and roughly 2 GiB of temporary free disk space. The helper
-prints progress in the terminal. The first complete PAL preparation measured 373.453 seconds on the author's
+writes progress to `prepare-pal.log` and `prepare-native.log` under
+`<mod-data>/scene-assets`. The first complete PAL preparation measured 373.453 seconds on the author's
 computer for the canonical pipeline; it is not a timing guarantee for the
 two-stage stock setup. Subsequent loads use the complete caches. Temporary files are created
 beside the requested output and cleaned up after success or a reported failure.
@@ -124,7 +128,7 @@ the pipeline is running.
 
 Do not upload the generated cache, level exports, source audio staging files,
 or any private assets with a public release. The mod publisher should package
-only authored code, the offline audio tool, corresponding source and notices.
+only the mod and offline extractor, corresponding source and notices.
 
 ## Build from source
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Prepare both PAL caches in the installed plugin. Run once with OpenRAC closed."""
+"""Optional developer command. The packaged mod prepares caches automatically."""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import wave
 
@@ -60,7 +61,13 @@ def prepare(plugin, data=None):
                 raise ValueError('Cannot locate OpenRAC data here. Supply --data with your PAL ISO path.')
             source = plugin.parent.parent / 'iso_data/rac1/disc.iso'
         iso = pipeline.resolve_disc(source, REGION)
-        pipeline.prepare(iso, REGION, out, baker=plugin / 'tools/windows-x86_64/space_native_audio_bake.exe')
+        host = plugin / 'tools/windows-x86_64/space-voyages-assets.exe'
+        if host.is_file():
+            result = subprocess.run([host, '--data', iso, '--region', REGION, '--out', out])
+            if result.returncode:
+                raise ValueError('Bundled scene extraction failed')
+        else:
+            pipeline.prepare(iso, REGION, out, baker=plugin / 'tools/windows-x86_64/space_native_audio_bake.exe')
 
     def check_native(path):
         if native.verify(path)['region'] != REGION:

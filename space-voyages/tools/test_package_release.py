@@ -188,6 +188,7 @@ class ReleaseTests(unittest.TestCase):
         changes = (
             ('version', '0.9.0-preview.1', 'reviewed Space Voyages'),
             ('api', '1.20', 'stock-API'),
+            ('reads_games', ['rac1', 'rac2'], 'disc permission'),
             ('hooks', ['rac1.space.transition', 'rac1.level.initialize_runtime', 'rac1.save.request_autosave'], 'official named hooks'),
             ('hooks', sorted(release.STOCK_HOOKS) + ['rac1.ship.travel_to'], 'official named hooks'),
             ('hooks', sorted(release.STOCK_HOOKS) + ['rac1.private.unreviewed'], 'official named hooks'),

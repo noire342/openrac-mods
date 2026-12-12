@@ -1,6 +1,6 @@
 # Official SDK: stock-client build
 
-Space Voyages **0.9.0-preview.5** targets the official OpenRAC public mod
+Space Voyages **0.9.0-preview.6** targets the official OpenRAC public mod
 interface **1.42**, Windows x64 and **PAL Europe v2.00** (`SCES_509.16`).
 It is a normal mod using the stock client's public presentation APIs and named
 ship hooks. No private scene/audio transport, source patch or replacement
@@ -19,7 +19,7 @@ sequences and the selected canonical carrier. The autosave hook
 per-save mod-data lifecycle. Mandatory story travel remains native.
 
 Space presentation uses official camera, visibility, prop and overlay APIs.
-Offline setup prepares plugin-local GLB models and WAV effects from a verified local
+Automatic first launch prepares plugin-local GLB models and WAV effects from a verified local
 canonical cache. The engine owns rendering and sound playback. Original Gemlik
 music uses the native PAL streaming path; sound effects use public sound
 handles. Game Music/Effects settings and OpenRAC master volume remain applicable.
@@ -59,33 +59,38 @@ ctest --test-dir build/space-voyages -C Release --output-on-failure
 SDK 1.42 selects the stock backend by default; the explicit option makes the
 intended build clear. CMake generates an API 1.42 manifest with the named ship
 hooks. The output is `build/space-voyages/package/space_voyages`.
-A mod-only build does not create the offline audio renderer.
+A mod-only build does not create the offline extractor.
 
 ## Build the complete Windows package
 
-With Python 3.12, CMake and the x64 MSVC toolchain, run
+Developers need Python 3.12, CMake, x64 MSVC and a fresh checkout of
+[CPython 3.12.16](https://github.com/python/cpython/tree/2c2462afc5d978d31f3d073001fc202d269917ff)
+and [zlib 1.3.2](https://github.com/madler/zlib/tree/da607da739fa6047df13e66a2af6b8bec7c2a498).
+Use disposable checkouts. `build_runtime.py` verifies both commits and edits
+the CPython sources in place before compiling. From a Visual Studio developer
+PowerShell opened in the mod source directory, run
 
 ```powershell
 python -m pip install -r tools/requirements-assets-build.txt
-cmake -S tools/audio_bake -B build/audio -A x64
-cmake --build build/audio --config Release
-python tools/package_release.py --build-package build/space-voyages/package/space_voyages --audio-baker build/audio/Release/space_native_audio_bake.exe --out dist/space-voyages
+python tools/build_runtime.py --python "<cpython checkout>" --zlib "<zlib checkout>" --out build/runtime --msbuild (Get-Command MSBuild.exe).Source
+python tools/package_release.py --build-package build/space-voyages/package/space_voyages --runtime build/runtime --out dist/space-voyages
 python tools/check_catalog.py --catalog "<OpenRAC/openrac-mods checkout>" --dist dist/space-voyages
 ```
 
 The output directory must be new. It receives the Windows ZIP, corresponding
-source ZIP, release audit and SHA-256 checksums. The only native files are the
-mod DLL and offline audio renderer. Python and Pillow are setup prerequisites
-installed separately. Keep game files, prepared caches and private captures
-out of the release. The catalog check uses the official upstream scanner and
-tests the extracted script without a game disc.
+source ZIP, release audit and SHA-256 checksums. Keep game files, prepared
+caches and private captures out of the release.
 
-## Before the first launch
+The mod DLL uses `CreateProcessW` for its fixed local helper. The helper links
+the audio codec and uses an isolated CPython core with a fixed entry point and
+an explicit list of source modules. There is no Python CLI. This build omits
+winreg, _winapi, msvcrt, sockets, ctypes and Pillow. It removes process control,
+shell launch and permission changes from the OS module. It runs with the user's
+permissions. See `tools/build_runtime.py` and `tools/audio_bake/asset_host.cpp`
+for the build profile and startup code.
 
-Run the [IT/EN setup steps](QUICKSTART.md) from the installed plugin. Both
-caches live under its `assets` directory. The game reads verified resources
-without starting a preparation process. See the [cache guide](ASSET_PREPARATION.md)
-for compatibility, retries and verification.
+See the [IT/EN quick start](QUICKSTART.md) and [cache guide](ASSET_PREPARATION.md)
+for automatic first launch, retries and verification.
 
 ## Verification and rollback
 

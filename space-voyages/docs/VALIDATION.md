@@ -1,5 +1,16 @@
 # Validation — Space Voyages on the official client
 
+## Preview.6 automatic preparation
+
+The release check runs the actual packaged helper with the Python environment
+overridden and only the Windows system folder on PATH. It loads the disc readers
+and export modules, checks PNG and synthetic ADPCM, rejects missing game data,
+verifies a synthetic scene, builds the SDK cache and verifies the result.
+Host tests cover automatic launch, older caches, invalid data and retry slots.
+The [catalog scanner](https://github.com/OpenRAC/openrac-mods/tree/1c4fb544fd5174111ce59366e88ee8460ce6c515/tools)
+checks the complete ZIP including both DLLs and the helper executable.
+A full PAL extraction and an in-game flight on this exact build remain unverified.
+
 ## Preview.5 offline setup
 
 The Windows host run with SDK 1.42 passed 45 C++ tests and 105 Python tests

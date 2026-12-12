@@ -56,6 +56,16 @@ def smoke_test(plugin):
     run('--help')
     scene = plugin.parents[1] / 'mod data/scene-assets/native-assets-v1-pal'
     run('--data', plugin/'absent', '--region', 'pal', '--out', scene, missing=True)
+    # Invalid disc with the cache inside the supplied game directory. The
+    # disc reader must reject it before staging anything.
+    disc = plugin.parents[1]/'iso_data/rac1/disc.iso'
+    disc.parent.mkdir(parents=True)
+    disc.write_bytes(b'invalid disc')
+    result = subprocess.run([plugin/release.HELPER, '--data', plugin.parents[1], '--region', 'pal',
+                             '--out', scene], cwd=plugin.parent, env=env, capture_output=True,
+                            encoding='utf-8', timeout=30)
+    if result.returncode != 1 or 'No supported pal R&C1 ISO' not in result.stderr:
+        raise RuntimeError('Disc validation failed: ' + result.stderr)
     if scene.exists():
         raise RuntimeError('A missing disc must not produce a scene')
     import test_prepare_assets as sample

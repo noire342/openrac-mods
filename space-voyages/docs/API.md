@@ -1,4 +1,4 @@
-# Public APIs — 0.9.0-preview.5
+# Public APIs — 0.9.0-preview.6
 
 Space Voyages exposes two separate MIT-licensed C interfaces. The existing
 travel v1 layout, phase values and exported query remain unchanged.
@@ -152,4 +152,4 @@ prefers campaign v2 when present; invalid/unready v2 is not bypassed by querying
 v1. Home requires a compatible, ready provider, matching current generation,
 validated canonical campaign snapshot and valid destination lookup. It never
 substitutes Home's template RAM for campaign progress or grants coordinate 18.
-The offline disc preparer supplies no Garage/Original RAM capture.
+The retail-disc first-run extractor supplies no Garage/Original RAM capture.

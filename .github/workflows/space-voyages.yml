@@ -75,9 +75,9 @@ jobs:
         shell: pwsh
         run: |
           $msbuild = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild/**/Bin/MSBuild.exe' | Select-Object -First 1
-          python space-voyages/tools/build_runtime.py --python build-deps/cpython --zlib build-deps/zlib --out space-voyages/tools/windows-x86_64 --msbuild "$msbuild"
+          python space-voyages/tools/build_runtime.py --python build-deps/cpython --zlib build-deps/zlib --out space-voyages/tools/asset-host-build --msbuild "$msbuild"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./space-voyages/tools/windows-x86_64/space-voyages-assets.exe --self-test
+          & ./space-voyages/tools/asset-host-build/space-voyages-assets.exe --self-test
       - name: Configure standalone public-SDK mod and host tests
         run: >-
           cmake -S space-voyages -B build-space
@@ -112,7 +112,7 @@ jobs:
         run: >-
           python space-voyages/tools/package_release.py
           --build-package build-space/package/space_voyages
-          --runtime space-voyages/tools/windows-x86_64 --out dist-space
+          --runtime space-voyages/tools/asset-host-build --out dist-space
       - name: Check out the OpenRAC catalog scanner
         if: runner.os == 'Windows'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

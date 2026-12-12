@@ -6,14 +6,14 @@ Fly between 18 destinations with Gemlik's controls, original takeoff and landing
 asteroid fields, ship weapons and native game audio. Campaign coordinates still
 determine where you can land; mandatory story trips retain native travel.
 
-**0.9.0-preview.5 · Windows x64 · official public SDK 1.42 · PAL v2.00**
+**0.9.0-preview.6 · Windows x64 · official public SDK 1.42 · PAL v2.00**
 
 This preview uses the official client's ship hooks, camera, props, overlays and
 sound system. Install it as a normal mod: **no replacement client or private
-scene/audio bridge is required**. Before playing, prepare resources locally from your own disc
-using Python 3.12 and Pillow 13.0.0. The package and repository contain no game assets.
+scene/audio bridge is required**. The first launch prepares resources locally
+from your own disc. The package and repository contain no game assets.
 
-[Download for Windows](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.5) ·
+[Download for Windows](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.6) ·
 [Guida rapida IT / Quick start EN](docs/QUICKSTART.md) ·
 [Build and official SDK](docs/OFFICIAL_SDK.md) ·
 [Local resource preparation](docs/ASSET_PREPARATION.md)
@@ -22,25 +22,19 @@ using Python 3.12 and Pillow 13.0.0. The package and repository contain no game 
 
 1. Use the official OpenRAC **development channel** on Windows x64 with public
    mod interface **1.42** and your own **PAL Europe v2.00** disc (`SCES_509.16` / SCES-50916).
-2. Import the complete `space-voyages-0.9.0-preview.5-windows-x86_64.zip`
-   through **Mods → Add a mod**. Close OpenRAC.
-3. From the installed `plugins\space-voyages` folder, with Python 3.12 installed, run
+2. Import the complete `space-voyages-0.9.0-preview.6-windows-x86_64.zip`
+   through **Mods → Add a mod**, then enable Space Voyages and the game's Mods switch.
+3. Leave **Scene assets folder / Cartella risorse** empty. Start the game from
+   the same profile and allow several minutes for the first local preparation.
+4. Load your campaign, board an acquired ship and confirm departure. Eligible
+   departures enter freeflight after the original takeoff.
 
-   ```powershell
-   py -3.12 -m pip install -r tools/requirements-assets-build.txt
-   py -3.12 tools/prepare_local.py
-   ```
-
-   If your ISO is elsewhere, add `--data "C:\path\to\disc.iso"` to the second command.
-   The script runs the included offline audio renderer. Wait for both PAL caches
-   to pass verification. Nothing is downloaded by the script or the game.
-4. Enable Space Voyages and Mods in the launcher. Leave **Scene assets folder**
-   empty. Load a campaign, board an acquired ship and confirm departure.
-
-The installed plugin folder must be writable during setup. The game reuses
-verified resources without starting Python or another program. Repeat setup
-if an update removes the caches. See the [IT/EN guide](docs/QUICKSTART.md)
-for paths, controls and recovery.
+Keep the complete folder layout, including the tools directory.
+No separate Python or Pillow installation is needed.
+Both the mod data folder and the installed mod folder
+must be writable. Local caches are reused on later launches; they are never
+included in the download. The [IT/EN guide](docs/QUICKSTART.md) explains the
+folder layout, controls, logs and recovery.
 
 ## Fly, explore, land
 
@@ -103,7 +97,7 @@ ctest --test-dir build/space-voyages -C Release --output-on-failure
 ```
 
 CMake writes `build/space-voyages/package/space_voyages`. The complete Windows
-archive also needs the [offline tool packaging step](docs/OFFICIAL_SDK.md#build-the-complete-windows-package).
+archive also needs the [extractor packaging step](docs/OFFICIAL_SDK.md#build-the-complete-windows-package).
 Do not add locally generated resource caches to the source or release archive.
 
 Source: GPL-3.0-or-later. Public API headers and the scout example carry MIT notices.

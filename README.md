@@ -21,19 +21,19 @@ reports are welcome. [Bestiary README](bestiary/README.md) ·
 ## Space Voyages 0.9.0 preview — official SDK 1.42
 
 [Space Voyages](space-voyages/README.md) adds free interplanetary flight,
-asteroid fields, ship weapons and native Gemlik audio. **0.9.0-preview.5**
+asteroid fields, ship weapons and native Gemlik audio. **0.9.0-preview.6**
 targets Windows x64, the official OpenRAC development channel with public mod
 interface **1.42**, and **PAL Europe v2.00**. It uses the original ship travel hooks and stock camera, props,
 overlays and engine audio. No private bridge or replacement client is required.
 
-Before playing, run the offline setup with Python 3.12 and Pillow 13.0.0. Models, textures and
-audio are derived read-only from your own disc into two local caches and remain
-on your PC; no game assets or modified client are distributed. See the
+Enable the mod and start the game. The bundled offline tool prepares the resources
+automatically on first use from the disc already imported into OpenRAC.
+No additional software or commands are required. See the
 [guida rapida IT / quick start EN](space-voyages/docs/QUICKSTART.md),
 [ship-provider API and C99 example](space-voyages/docs/SHIP_PROVIDERS.md), and
 [official SDK build guide](space-voyages/docs/OFFICIAL_SDK.md).
 
-[Download the Windows preview](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.5).
+[Download the Windows preview](https://github.com/noire342/openrac-mods/releases/tag/space-voyages-v0.9.0-preview.6).
 See the [validation record](space-voyages/docs/VALIDATION.md) for the scope of each build.
 Atmospheric-flight and resident-station experiments are outside this preview.
 
