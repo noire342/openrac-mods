@@ -6,7 +6,7 @@ readers in port/assets/world/{pif,font}. No game artwork is included here.
 from __future__ import annotations
 import copy,json,math,struct
 from pathlib import Path
-from PIL import Image
+import rgba_image as Image
 
 FMT={5120:'b',5121:'B',5122:'h',5123:'H',5125:'I',5126:'f'}
 COMP={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
@@ -161,3 +161,18 @@ def sphere_surface(preview,width=512,height=256):
             py=max(0,min(h-1,round(cy-math.sin(lat)*radius)))
             r,g,b,_=src[px,py];pixels.append((r,g,b,255))
     out=Image.new('RGBA',(width,height));out.putdata(pixels);return out
+
+
+def copy_payload(source, output):
+    """Copy generated payloads into a fresh stage without changing permissions."""
+    import shutil
+    from pathlib import Path
+    source, output = Path(source), Path(output)
+    output.mkdir()
+    for item in source.iterdir():
+        if item.is_symlink():
+            raise ValueError('Unexpected symlink in generated data')
+        if item.is_dir():
+            copy_payload(item, output / item.name)
+        else:
+            shutil.copyfile(item, output / item.name)

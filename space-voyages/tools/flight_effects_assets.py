@@ -9,8 +9,8 @@ not the differently posed native cinematic glow-offset table.
 from __future__ import annotations
 import argparse, json, math, shutil, struct
 from pathlib import Path
-from PIL import Image
-from asset_formats import bake_ship, bounded, digest, glb_read, indexed, values
+import rgba_image as Image
+from asset_formats import copy_payload, bake_ship, bounded, digest, glb_read, indexed, values
 from build_assets import Source
 
 ENGINE_JOINTS = {531:(6,5,7,4,25,24,26,23),532:(19,20),533:(30,31)}
@@ -203,7 +203,7 @@ def build(base,levels,iso,editor,region,out,overrides=None):
     finally: source.close()
     extension.update({'base':str(base),'base_inventory':old,
                       'base_provenance_sha256':digest(old_provenance),'base_inventory_sha256':digest(old_inventory)})
-    shutil.copytree(base,out)
+    copy_payload(base,out)
     (out/'base-0.4.provenance.json').write_bytes(old_provenance)
     (out/'base-0.4.inventory.json').write_bytes(old_inventory)
     for name,raw in payloads.items():(out/name).write_bytes(raw)

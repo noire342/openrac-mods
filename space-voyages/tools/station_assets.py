@@ -9,7 +9,7 @@ from __future__ import annotations
 from array import array
 import json,math
 from pathlib import Path
-from PIL import Image
+import rgba_image as Image
 from asset_formats import digest,glb_read,identity,mul,normalize,transform,trs,values
 
 ARTIFICIAL_DESTINATIONS=((6,'station_blarg'),(13,'station_gemlik'),(17,'fleet_drek'))

@@ -8,8 +8,8 @@ translation/uniform scale changes each model's positions. No AI or LOD switch.
 from __future__ import annotations
 import argparse, collections, json, math, shutil, struct
 from pathlib import Path
-from PIL import Image
-from asset_formats import digest
+import rgba_image as Image
+from asset_formats import copy_payload, digest
 from batch_assets import GUTTER, REPEAT, check_bilinear, make_atlas
 from station_assets import Inputs, read_model
 
@@ -142,7 +142,7 @@ def build(base, levels, region, out):
         atlas, rects[t['key']], REPEAT, REPEAT) for t in tiles.values())
     # Every old file is copied without alteration. Metadata has exact backup
     # copies because the current manifest/inventory must describe the extension.
-    shutil.copytree(base, out)
+    copy_payload(base, out)
     for name in METADATA: shutil.copyfile(base / name, out / ('base-0.3.3.' + name))
     atlas.save(out / 'atlas_asteroids.png')
     (out / 'atlas_asteroids.rgba.bin').write_bytes(atlas.tobytes())

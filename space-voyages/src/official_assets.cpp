@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "official_assets.hpp"
 #include "asset_inventory.hpp"
+#include "asset_preparation.hpp"
 #include <algorithm>
 #include <fstream>
 #include <optional>
@@ -89,14 +90,27 @@ std::optional<OfficialAssets> read_native_pack(const fs::path& plugin,const fs::
 }
 }
 
-OfficialAssets load_official_assets(const fs::path& plugin_root,const std::string& region){
+OfficialAssets prepare_official_assets(const fs::path& canonical,const fs::path& plugin_root,
+    const fs::path& cache_root,const fs::path& helper,const std::string& region){
     const auto plugin=fs::absolute(plugin_root).lexically_normal();
     const auto directory=plugin/"assets";
     const auto base="native-sdk42-v1-"+region;
+    fs::path output;
     for(unsigned attempt=0;attempt<16;++attempt){
         const auto candidate=directory/(base+(attempt?"-retry-"+std::to_string(attempt):""));
         if(auto ready=read_native_pack(plugin,candidate,region))return std::move(*ready);
+        if(output.empty()&&!fs::exists(candidate))output=candidate;
     }
-    throw std::runtime_error("Missing or damaged SDK cache. Close OpenRAC and run tools/prepare_local.py in the installed Space Voyages folder. See docs/QUICKSTART.md");
+    if(output.empty())throw std::runtime_error("No free slot for the local native-renderer cache");
+    if(cache_root.empty()||!fs::is_regular_file(helper))
+        throw std::runtime_error("Reinstall the complete Space Voyages ZIP to prepare native resources");
+    fs::create_directories(directory);
+    fs::create_directories(cache_root);
+    const auto log=fs::absolute(cache_root)/"prepare-native.log";
+    const int code=run_asset_preparation(fs::absolute(helper),{
+        "--native-from",fs::absolute(canonical).u8string(),"--region",region,"--out",output.u8string()},log);
+    if(auto ready=read_native_pack(plugin,output,region))return std::move(*ready);
+    throw std::runtime_error("Native scene resource preparation failed (code "+std::to_string(code)+
+                             "). Details: "+log.u8string());
 }
 }

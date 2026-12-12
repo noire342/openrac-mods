@@ -3,7 +3,7 @@
 """Build deterministic, audited Space Voyages code-only runtime/source archives.
 
   python tools/package_release.py --build-package build/package/space_voyages \
-      --audio-baker build/audio/Release/space_native_audio_bake.exe --out dist/space-voyages
+      --runtime build/runtime --out dist/space-voyages
 
 The output directory must be new. No game installation, local cache or QA
 directory is read. ZIP timestamps/order/permissions are fixed, so identical
@@ -12,6 +12,7 @@ input bytes produce identical artifacts. --verify checks an existing archive.
 from __future__ import annotations
 
 import argparse
+import build_runtime
 from collections import Counter
 import hashlib
 import json
@@ -23,7 +24,7 @@ import tempfile
 from urllib.parse import unquote, urlsplit
 import zipfile
 
-VERSION = '0.9.0-preview.5'
+VERSION = '0.9.0-preview.6'
 MOD_ID = 'space-voyages'
 SDK_COMMIT = '77eb8339821ed5ad9ee2fabf0d81b83b970126b4'
 SDK_API = '1.42'
@@ -32,7 +33,11 @@ SDK_METADATA = {'repository': 'https://github.com/OpenRAC/OpenRAC', 'commit': SD
 VALIDATION_SCOPE = 'Stock manifest and code-only archive audit; no runtime or gameplay verification.'
 MOD_ROOT = Path(__file__).resolve().parents[1]
 DLL = 'lib/windows-x86_64/space_voyages.dll'
-BAKER = 'tools/windows-x86_64/space_native_audio_bake.exe'
+BIN = 'tools/windows-x86_64/'
+HELPER = BIN + 'space-voyages-assets.exe'
+CORE = BIN + 'python312.dll'
+BINARIES = {DLL, HELPER, CORE}
+RUNTIME = {HELPER, CORE} | {BIN + path for path in build_runtime.FILES}
 VENDOR = 'tools/vendor/openrac/'
 AUDIT = 'RELEASE-AUDIT.json'
 SUMS = 'SHA256SUMS'
@@ -54,6 +59,7 @@ HEADERS = tuple('include/' + n for n in ('space_voyages_api.h', 'space_voyages_b
                                         'openrac_veldin_campaign_v1.h', 'openrac_veldin_campaign_v2.h', 'openrac_veldin_garage_v1.h'))
 EXAMPLES = tuple('examples/ship-provider/' + n for n in ('CMakeLists.txt', 'LICENSE', 'openrac-mod.json', 'provider.c', 'README.md'))
 TOOLS = tuple('tools/' + n for n in (
+    'asset_runtime.py', 'build_runtime.py', 'audio_bake/asset_host.cpp', 'rgba_image.py',
     'asset_formats.py', 'asteroid_assets.py', 'audio_assets.py', 'batch_assets.py', 'build_assets.py',
     'flight_effects_assets.py', 'station_assets.py', 'weapon_assets.py', 'verify_assets.py', 'prepare_assets.py',
     'prepare_local.py', 'test_prepare_local.py', 'check_catalog.py', 'vendor_openrac.py', 'package_release.py', 'native_sdk_assets.py', 'test_native_sdk_assets.py', 'requirements-assets-build.txt',
@@ -223,6 +229,8 @@ def stock_manifest(manifest, kind):
     if (manifest.get('format'), manifest.get('id'), manifest.get('version'), manifest.get('api')) != (
             2, MOD_ID, VERSION, SDK_API):
         raise ValueError(f'Expected the reviewed Space Voyages {VERSION} stock-API {SDK_API} manifest')
+    if manifest.get('reads_games') != ['rac1']:
+        raise ValueError('Automatic preparation needs exactly the rac1 disc permission')
     hooks = manifest.get('hooks')
     if not isinstance(hooks, list) or not all(isinstance(hook, str) for hook in hooks) or len(hooks) != len(STOCK_HOOKS) or set(hooks) != STOCK_HOOKS:
         raise ValueError('Stock manifest must declare exactly the three reviewed official named hooks')
@@ -234,7 +242,7 @@ def stock_manifest(manifest, kind):
 
 
 def audit_entries(entries, kind):
-    allowed_binaries = {DLL, BAKER} if kind == 'runtime' else set()
+    allowed_binaries = BINARIES if kind == 'runtime' else set()
     for name, raw in entries.items():
         path = safe_name(name)
         if any(part.lower() in FORBIDDEN_PARTS for part in path.parts) or path.name.lower() in FORBIDDEN_NAMES:
@@ -245,7 +253,7 @@ def audit_entries(entries, kind):
         if suffix in NATIVE_SUFFIXES:
             if name not in allowed_binaries:
                 raise ValueError('Unapproved binary in release: ' + name)
-            unpacked_pe(raw, dll=name == DLL)
+            unpacked_pe(raw, dll=name in (DLL, CORE))
             if b'MEI\014\013\012\013\016' in raw:
                 raise ValueError('Frozen Python archives are not part of offline preparation')
         elif suffix not in TEXT_SUFFIXES and path.name not in ('LICENSE', 'COPYING', 'STANDALONE', SUMS, '.gitattributes'):
@@ -260,6 +268,8 @@ def audit_entries(entries, kind):
     expected = set(DOCS + HEADERS + EXAMPLES + TOOLS) | allowed_binaries | {'openrac-mod.json'}
     expected.update({VENDOR + 'UPSTREAM.json', VENDOR + 'STANDALONE'})
     expected.update(VENDOR + name for name in vendor)
+    if kind == 'runtime':
+        expected.update(RUNTIME)
     if kind == 'source':
         expected.update(SOURCE_ONLY)
     if entries.keys() != expected:
@@ -290,7 +300,7 @@ def write_zip(path, entries):
             info = zipfile.ZipInfo(name, STAMP)
             info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = (0o100755 if name in (DLL, BAKER) else 0o100644) << 16
+            info.external_attr = (0o100755 if name in BINARIES else 0o100644) << 16
             archive.writestr(info, raw, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
@@ -316,7 +326,7 @@ def verify_archive(path):
     return {'verified': True, 'kind': kind, 'files': len(entries), 'sha256': digest(path.read_bytes()), 'game_asset_files': 0}
 
 
-def package(build_package, audio_baker, out, mod_root=MOD_ROOT):
+def package(build_package, runtime_root, out, mod_root=MOD_ROOT):
     out = out.resolve()
     if out.exists():
         raise ValueError('Release output must be a NEW directory')
@@ -327,9 +337,8 @@ def package(build_package, audio_baker, out, mod_root=MOD_ROOT):
     common = {name: read_file(mod_root, name) for name in DOCS + HEADERS + EXAMPLES + TOOLS}
     vendor = vendor_entries(mod_root)
     common.update(vendor)
-    if audio_baker.name != 'space_native_audio_bake.exe':
-        raise ValueError('Expected the standalone space_native_audio_bake.exe')
-    runtime = {**common, BAKER: read_file(audio_baker.parent, audio_baker.name),
+    host = {name: read_file(runtime_root, name.removeprefix(BIN)) for name in RUNTIME}
+    runtime = {**common, **host,
                'openrac-mod.json': manifest_raw, DLL: read_file(build_package, DLL)}
     source = {**common, **{name: read_file(mod_root, name) for name in SOURCE_ONLY}}
     runtime = with_audit(runtime, 'runtime')
@@ -356,17 +365,17 @@ def package(build_package, audio_baker, out, mod_root=MOD_ROOT):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-package', type=Path, help='CMake-generated package/space_voyages folder')
-    parser.add_argument('--audio-baker', type=Path, help='Standalone native offline audio renderer')
+    parser.add_argument('--runtime', dest='runtime_root', type=Path, help='Output from build_runtime.py')
     parser.add_argument('--out', type=Path, help='NEW output directory for runtime/source ZIPs, audit and SHA256SUMS')
     parser.add_argument('--verify', type=Path, help='Audit an existing runtime or source release archive')
     args = parser.parse_args(argv)
     try:
         if args.verify:
             result = verify_archive(args.verify)
-        elif args.build_package and args.audio_baker and args.out:
-            result = package(args.build_package.resolve(), args.audio_baker, args.out)
+        elif args.build_package and args.runtime_root and args.out:
+            result = package(args.build_package.resolve(), args.runtime_root, args.out)
         else:
-            parser.error('provide --build-package, --audio-baker and --out, or --verify')
+            parser.error('provide --build-package, --runtime and --out, or --verify')
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, ValueError, KeyError, struct.error, zipfile.BadZipFile) as error:

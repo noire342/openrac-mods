@@ -27,7 +27,12 @@ class ReleaseTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.mod = self.root / 'mod'
         self.build = self.root / 'build'
-        self.baker = self.root / 'space_native_audio_bake.exe'
+        self.runtime = self.root / 'runtime'
+        for n in release.RUNTIME:
+            path = self.runtime / n.removeprefix(release.BIN)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(pe(True) if n == release.CORE else b'text fixture')
+        self.baker = self.runtime / 'space-voyages-assets.exe'
         for name in release.DOCS + release.HEADERS + release.EXAMPLES + release.TOOLS + release.SOURCE_ONLY:
             path = self.mod / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,7 +52,7 @@ class ReleaseTests(unittest.TestCase):
         (self.build / release.DLL).parent.mkdir(parents=True)
         (self.build / release.DLL).write_bytes(pe(dll=True))
         self.manifest = {'format': 2, 'id': release.MOD_ID, 'version': release.VERSION, 'api': release.SDK_API,
-                         'hooks': sorted(release.STOCK_HOOKS),
+                         'reads_games': ['rac1'], 'hooks': sorted(release.STOCK_HOOKS),
                          'plugin': {'windows-x86_64': release.DLL}, 'games': {'rac1': ['pal']}}
         (self.build / 'openrac-mod.json').write_bytes(release.encoded(self.manifest))
         (self.mod / 'openrac-mod.json').write_bytes(release.encoded(self.manifest))
@@ -57,7 +62,7 @@ class ReleaseTests(unittest.TestCase):
 
     def package(self, name='release'):
         out = self.root / name
-        release.package(self.build, self.baker, out, mod_root=self.mod)
+        release.package(self.build, self.runtime, out, mod_root=self.mod)
         return out
 
     def test_artifacts_are_byte_reproducible_with_complete_corresponding_source(self):
@@ -93,7 +98,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(report['validation_scope'], release.VALIDATION_SCOPE)
                 if path == runtime:
                     self.assertIn('tools/prepare_local.py', names)
-                    self.assertEqual(set(report['content_audit']['binaries']), {release.DLL, release.BAKER})
+                    self.assertEqual(set(report['content_audit']['binaries']), release.BINARIES)
                     self.assertFalse(any('_internal/' in n or n.endswith(('.pyd', '.pyc')) for n in names))
 
     def test_untracked_qa_assets_and_private_sdk_are_never_discovered(self):
@@ -126,11 +131,11 @@ class ReleaseTests(unittest.TestCase):
         path = next(self.package().glob('*windows-x86_64.zip'))
         with zipfile.ZipFile(path) as archive:
             entries = {n: archive.read(n) for n in archive.namelist() if n not in (release.SUMS, release.AUDIT)}
-        for name in ('_internal/python312.dll', 'PIL/_imaging.pyd', 'ucrtbase.dll', 'space-voyages-assets.exe',
+        for name in ('_internal/python312.dll', 'PIL/_imaging.pyd', 'ucrtbase.dll', 'python.exe',
                      'base_library.zip', 'unreviewed.py'):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 release.audit_entries({**entries, 'tools/windows-x86_64/' + name: b'fixture'}, 'runtime')
-        del entries[release.BAKER]
+        del entries[release.HELPER]
         with self.assertRaisesRegex(ValueError, 'binary set'):
             release.audit_entries(entries, 'runtime')
 
@@ -175,7 +180,7 @@ class ReleaseTests(unittest.TestCase):
         (self.build / 'openrac-mod.json').write_bytes(release.encoded(self.manifest))
         out = self.package()
         with self.assertRaisesRegex(ValueError, 'NEW directory'):
-            release.package(self.build, self.baker, out, self.mod)
+            release.package(self.build, self.runtime, out, self.mod)
         with self.assertRaisesRegex(ValueError, 'Unsafe archive'):
             release.safe_name('../game.iso')
 

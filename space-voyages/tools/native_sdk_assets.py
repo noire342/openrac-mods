@@ -20,7 +20,7 @@ import sys
 import tempfile
 import wave
 
-from PIL import Image
+import rgba_image as Image
 from asset_formats import glb_read, sphere
 
 FORMAT = 1

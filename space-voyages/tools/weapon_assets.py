@@ -9,7 +9,7 @@ Native firing policy/projectile art come from Gemlik's different fighter69.
 from __future__ import annotations
 import argparse,json,math,shutil,struct
 from pathlib import Path
-from asset_formats import bake_ship,digest,glb_read,indexed,values
+from asset_formats import copy_payload, bake_ship,digest,glb_read,indexed,values
 from build_assets import Source,write_mesh
 from flight_effects_assets import (add,cross,distance_to_segment,dot,file_inventory,
     check_inventory,gemlik_effects,magnitude,scale,ship_mounts,sub)
@@ -144,7 +144,7 @@ def build(base,levels,region,out):
     vv,ii,image,laser=laser_source(levels,region);records,muzzles=muzzle_data(base,levels,region,laser)
     original=json.loads(old_metadata['assets.json'])
     if any(e['id']=='projectile_laser' for e in original['assets']):raise ValueError('Laser extension already present')
-    shutil.copytree(base,out)
+    copy_payload(base,out)
     for name,raw in old_metadata.items():(out/('base-flightfx-01.'+name)).write_bytes(raw)
     entry=write_mesh(out,'projectile_laser',vv,ii,image,stride=48)
     entry.update({'native_level':13,'native_class':1009,'wrap_s':laser['wrap_s'],'wrap_t':laser['wrap_t'],
@@ -240,7 +240,7 @@ def build_visibility(base,iso,editor,region,out):
         'bolt_growth':{str(cl):{'multiplier':amount,'distance':distance} for cl,amount,distance in VISUAL_GROWTH},
         'adaptation':'Visual plasma expansion from measured bore-fit birth radius to3x532/6x533 after6worldunits. Explicit MOD adaptation, not claimed1:1 native laser geometry/appearance.',
         'invariants':'Original laser mesh/texture/alpha24/128, birth fit, cannon positions, speed/range/cadence, physics radius and all prior scene assets unchanged'}
-    shutil.copytree(base,out)
+    copy_payload(base,out)
     for name,raw in old_metadata.items():(out/('base-flightfx-02.'+name)).write_bytes(raw)
     for name,raw in payloads.items():(out/name).write_bytes(raw)
     (out/'weapons.tsv').write_bytes(prefix+('\n'.join(records)+'\n').encode('ascii'))

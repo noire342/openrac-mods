@@ -1,2 +1,2 @@
-# Offline preparation only. The game does not load Python.
+# Test fixtures only. No player installation.
 Pillow==13.0.0

@@ -10,13 +10,8 @@ import sys
 import wave
 
 sys.dont_write_bytecode = True
-try:
-    import native_sdk_assets as native
-    import prepare_assets as pipeline
-except ModuleNotFoundError as error:
-    if error.name != 'PIL':
-        raise
-    raise SystemExit('Pillow is required for setup. Run py -3.12 -m pip install -r tools/requirements-assets-build.txt') from error
+import native_sdk_assets as native
+import prepare_assets as pipeline
 
 PLUGIN = Path(__file__).resolve().parents[1]
 REGION = 'pal'

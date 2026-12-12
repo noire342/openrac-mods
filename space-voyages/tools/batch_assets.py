@@ -9,7 +9,7 @@ from __future__ import annotations
 from array import array
 import argparse,json,math,shutil,struct,sys
 from pathlib import Path
-from PIL import Image
+import rgba_image as Image
 from asset_formats import digest
 
 REPEAT=10497;CLAMP=33071;MAX_VERTICES=262144;GUTTER=2

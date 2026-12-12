@@ -200,6 +200,10 @@ def export_levels(iso, region, output):
 
 
 def audio_baker(explicit=None):
+    if '_space_audio' in sys.builtin_module_names:
+        if explicit:
+            raise ValueError('The packaged extractor uses its built-in audio renderer')
+        return Path(sys.executable)
     if explicit:
         path = explicit.resolve()
     else:
@@ -407,7 +411,10 @@ def main(argv=None):
         elif args.data and args.region and args.out:
             if args.native_out and args.native_out.resolve().exists():
                 raise ValueError('Native SDK output already exists; choose a NEW plugin-local folder')
-            result = prepare(args.data, args.region, args.out, args.levels, args.audio_baker)
+            # OpenRAC can put writable mod data under the game directory.
+            # Bind to the verified read-only ISO before checking output overlap.
+            source = resolve_disc(args.data, args.region) if args.data.is_dir() else args.data
+            result = prepare(source, args.region, args.out, args.levels, args.audio_baker)
             if args.native_out:
                 import native_sdk_assets
                 result['native_sdk_resources'] = native_sdk_assets.export(args.out, args.native_out)

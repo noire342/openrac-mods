@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse,json,math,struct,sys
 from array import array
 from pathlib import Path
-from PIL import Image
+import rgba_image as Image
 from asset_formats import bake_ship,bounded,digest,indexed,pif,sphere,sphere_surface
 
 PLANETS=((0,'veldin'),(1,'novalis'),(2,'aridia'),(3,'kerwan'),(4,'eudora'),

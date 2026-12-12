@@ -5,9 +5,9 @@ The offline C++ helper links the existing OpenRAC989snd/SPU/ADSR code; it
 never opens an audio device or game. Commercial PCM stays in private work.
 """
 from __future__ import annotations
-import argparse,json,math,shutil,struct,subprocess,wave
+import argparse,json,math,shutil,struct,wave,sys
 from pathlib import Path
-from asset_formats import bounded,digest
+from asset_formats import copy_payload, bounded,digest
 from build_assets import Source
 from flight_effects_assets import check_inventory,file_inventory
 
@@ -140,6 +140,11 @@ def music_part(source,level,track):
         'vag_bytes':size+48,'vag_sha256':digest(vag+body),'embedded_name':vag[32:48].split(b'\0')[0].decode('ascii','replace')}
 
 def call_tool(tool,args):
+    if '_space_audio' in sys.builtin_module_names:
+        import _space_audio
+        _space_audio.render(*map(str, args))
+        return
+    import subprocess  # Standalone developer tests only
     result=subprocess.run([str(tool),*map(str,args)],capture_output=True,text=True,check=False,
                           creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if result.returncode:raise ValueError('Original audio offline render failed: '+result.stdout+result.stderr)
@@ -210,7 +215,7 @@ def build(base,iso,editor,tool,region,out,stage):
     records,payloads,aliases=audio_records(clips)
     logical_bytes=sum(len(clips[aliases[role]]['pcm']) for role in ROLES)
     if logical_bytes>80*1024*1024:raise ValueError('Decoded audio exceeds planned80MiBbudget')
-    shutil.copytree(base,out);(out/'audio').mkdir()
+    copy_payload(base,out);(out/'audio').mkdir()
     (out/'base-flightfx-03.provenance.json').write_bytes(old_provenance);(out/'base-flightfx-03.inventory.json').write_bytes(old_inventory_raw)
     for name,raw in payloads.items():(out/name).write_bytes(raw)
     (out/'audio.tsv').write_text('\n'.join(records)+'\n',encoding='ascii')
@@ -250,7 +255,7 @@ def neutralize(base,out):
         'inventory_sha256':digest((base/'inventory.json').read_bytes()),
         'change':'Remove only the previous music gain0.4; all gains now1. Every PCM, mesh, texture, loop point and remaining metadata payload stays byte-identical.'}
     provenance=json.loads((base/'provenance.json').read_text());provenance['scene_audio']=extension
-    shutil.copytree(base,out)
+    copy_payload(base,out)
     (out/'audio.tsv').write_text('\n'.join(records)+'\n',encoding='ascii')
     (out/'audio-extension.json').write_text(json.dumps(extension,indent=2)+'\n',encoding='ascii')
     (out/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n',encoding='ascii')
@@ -286,7 +291,7 @@ def add_native_distance(base,out):
         'change':'Append only original280 distance request/voice-register ratio metadata. No PCM, gain, pitch, loop, mesh, texture, physics or mixer changes.'}
     extension['distance_policy']='Listener is the presentation camera; one-shot emitter is the actual combat event. Native distance request truncation, flags&1 squared curve, minimum32 allocator request and centre-pan voice-register ratio against original baked-near PCM; shared game Music/Effects masters remain in the host. RockHit186 has no invented fade.'
     provenance=json.loads((base/'provenance.json').read_text());provenance['scene_audio']=extension
-    shutil.copytree(base,out)
+    copy_payload(base,out)
     (out/'audio.tsv').write_bytes(original_manifest+(distance_record('rock_destroyed',profile)+'\n').encode('ascii'))
     (out/'audio-extension.json').write_text(json.dumps(extension,indent=2)+'\n',encoding='ascii')
     (out/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n',encoding='ascii')

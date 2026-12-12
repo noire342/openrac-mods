@@ -71,6 +71,7 @@ SceneAssets locally_prepared_assets(const ClientApi* api,openrac_mod* mod,const 
  ,OfficialAssets& native_assets
 #endif
  ){
+ const SdkServices sdk(api,mod);
  AssetPreparationRequest request;
  const char* configured=api->setting_string(mod,"assets_directory");
  if(configured&&configured[0])request.configured_assets=std::filesystem::u8path(configured);
@@ -79,9 +80,16 @@ SceneAssets locally_prepared_assets(const ClientApi* api,openrac_mod* mod,const 
  if(request.bundled_assets.empty())throw std::runtime_error("Cannot locate the installed Space Voyages plugin folder");
 #endif
  if(api->data_dir){const char* path=api->data_dir(mod);if(path&&path[0])request.cache_root=std::filesystem::u8path(path)/"scene-assets";}
- api->log(mod,OPENRAC_LOG_INFO,"Checking local Space Voyages resources");
+ std::array<char,32768> game_directory{};
+ if(sdk.game_data_dir("rac1",game_directory.data(),unsigned(game_directory.size()))>0)
+  request.game_data=std::filesystem::u8path(game_directory.data());
+ const auto arguments=process_arguments();
+ if(request.game_data.empty())request.game_data=command_line_path(arguments,"--data");
+ request.exported_levels=command_line_path(arguments,"--levels");
+ request.helper=request.bundled_assets.parent_path()/"tools/windows-x86_64/space-voyages-assets.exe";
+ api->log(mod,OPENRAC_LOG_INFO,"Resolving scene resources from this PC's original game data; first preparation may take a few minutes");
  std::optional<SceneAssets> validated;
- find_assets(request,[&](const std::filesystem::path& candidate,bool generated){
+ const auto root=prepare_assets(request,run_asset_preparation,[&](const std::filesystem::path& candidate,bool generated){
   if(generated&&!verify_asset_inventory(candidate))return false;
   try{validated=SceneAssets::read(candidate);return true;}
   catch(const std::bad_alloc&){throw;}
@@ -89,7 +97,10 @@ SceneAssets locally_prepared_assets(const ClientApi* api,openrac_mod* mod,const 
  });
 #ifdef SPACE_VOYAGES_STOCK_CLIENT
  if(!validated->full_galaxy)throw std::runtime_error("The stock client requires a complete regional asset cache");
- native_assets=load_official_assets(request.bundled_assets.parent_path(),request.region);
+ native_assets=prepare_official_assets(root,request.bundled_assets.parent_path(),request.cache_root,
+                                      request.helper,request.region);
+#else
+ (void)root;
 #endif
  // Move the validated payload into Session: no second parse or duplicate asset
  // allocation after the cache/format/integrity checks have already succeeded.
